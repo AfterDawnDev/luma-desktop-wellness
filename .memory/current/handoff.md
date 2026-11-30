@@ -1,7 +1,7 @@
 # Handoff
 
-Phase 2 is active. The approved route is Python with PySide6 and selective reuse. The first runtime milestone covers the tray, one running instance, application start/exit and versioned configuration. Display control and reminders follow in Phase 3.
+Phase 2 is complete. Luma launches from the source tree using PySide6 Essentials. Startup, shutdown, tray behavior, single-instance activation, versioned settings and local logs are in place.
 
-The package identity and license are in `pyproject.toml`, `src/luma_desktop/__init__.py` and `LICENSE`. Python can import the package from the source directory. Qt and the app entry point are pending.
+Run and test commands are in `README.md`. All eight regression tests passed. Keep the user's active desktop free during future testing and use Qt offscreen tests or ask before using the desktop. Isolate settings and logs in test fixtures.
 
-Check the conversation for confirmation of the >100-line change scope and the project-local dependency installation before proceeding with those operations.
+Before replacing this snapshot, archive it under `.memory/archive/2026-11-30-luma-foundation/`. Phase 3 covers the display backend, break and hydration reminders, and a shared scheduler. Follow the user's change-size and installation confirmation rules.

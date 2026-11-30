@@ -1,0 +1,82 @@
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from luma_desktop.platform.windows import application_paths
+from luma_desktop.storage.settings import SCHEMA_VERSION, Settings, SettingsError, SettingsStore
+
+
+class SettingsTests(TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "Luma" / "config.json"
+        self.store = SettingsStore(self.path)
+
+    def test_initialize_and_read_updated_preference(self):
+        self.assertEqual(self.store.initialize(), Settings())
+        self.store.save(Settings(start_in_tray=True))
+        self.assertEqual(SettingsStore(self.path).initialize(), Settings(start_in_tray=True))
+        raw_settings = self.path.read_bytes()
+        self.assertFalse(raw_settings.startswith(b"\xef\xbb\xbf"))
+        self.assertEqual(json.loads(raw_settings)["schema_version"], SCHEMA_VERSION)
+
+    def test_save_keeps_unrelated_settings(self):
+        self.store.initialize()
+        self.path.write_text(
+            json.dumps({"schema_version": SCHEMA_VERSION, "other": "保留"}),
+            encoding="utf-8",
+        )
+        self.store.save(Settings(start_in_tray=True))
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8"))["other"], "保留")
+
+    def test_invalid_files_are_preserved(self):
+        self.path.parent.mkdir()
+        for content in (
+            b"{bad JSON",
+            b"\xff",
+            b'{"schema_version":99,"start_in_tray":true}',
+            b'{"schema_version":1,"start_in_tray":"yes"}',
+            b'{"schema_version":true}',
+            b'{"schema_version":1,"extra":1e400}',
+            b'{"schema_version":1,"extra":' + b"1" * 4500 + b"}",
+        ):
+            with self.subTest(content=content):
+                self.path.write_bytes(content)
+                with self.assertRaises(SettingsError):
+                    self.store.initialize()
+                with self.assertRaises(SettingsError):
+                    self.store.save(Settings(start_in_tray=True))
+                self.assertEqual(self.path.read_bytes(), content)
+
+    def test_failed_atomic_replace_keeps_old_file_and_cleans_up(self):
+        self.store.initialize()
+        before = self.path.read_bytes()
+        with patch("luma_desktop.storage.settings.os.replace", side_effect=PermissionError):
+            with self.assertRaises(PermissionError):
+                self.store.save(Settings(start_in_tray=True))
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+
+class WindowsPathsTests(TestCase):
+    def test_roaming_settings_and_local_data_use_separate_directories(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            roaming = root / "Roaming"
+            local = root / "Local"
+            with patch.dict(os.environ, {"APPDATA": str(roaming), "LOCALAPPDATA": str(local)}):
+                paths = application_paths()
+
+            self.assertEqual(paths.settings, roaming / "Luma" / "config.json")
+            self.assertEqual(paths.database, local / "Luma" / "data" / "luma.db")
+            self.assertEqual(paths.log, local / "Luma" / "logs" / "luma.log")
+            self.assertEqual(paths.instance_lock, local / "Luma" / "luma.lock")
+
+    def test_relative_appdata_path_is_rejected(self):
+        with patch.dict(os.environ, {"APPDATA": "somewhere-relative"}):
+            with self.assertRaises(OSError):
+                application_paths()

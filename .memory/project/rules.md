@@ -61,3 +61,10 @@ Long-term development rules that future agents should follow.
 - Source: user-provided Luma development specification.
 - Rule: Never silently modify display settings; distinguish Gamma Ramp, software dimming, and hardware brightness; capture recoverable state before applying effects and provide clear unsupported-device or recovery feedback.
 - Reuse: Apply to display architecture, UI wording, tests, and release checks.
+
+## 2026-11-30 - Desktop Testing
+
+- Status: active
+- Source: user feedback during the Phase 2 verification.
+- Rule: Use headless checks with temporary settings by default. Ask before opening or controlling the user's live desktop. Use a separate desktop or VM for native visual checks if one is available and authorized.
+- Reuse: Apply to testing windows, trays, reminders, display effects, and installer flows.
