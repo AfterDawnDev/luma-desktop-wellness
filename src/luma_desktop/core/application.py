@@ -6,11 +6,16 @@ from logging.handlers import RotatingFileHandler
 
 from PySide6.QtWidgets import QApplication
 
+from luma_desktop.core.display_runtime import DisplayRuntime
+from luma_desktop.core.reminder_runtime import ReminderRuntime
+from luma_desktop.platform.windows_events import WindowsEvents
 from luma_desktop.storage.paths import AppPaths
 from luma_desktop.storage.settings import Settings, SettingsError, SettingsStore
 from luma_desktop.system.instance import SingleInstance
 from luma_desktop.system.tray import TrayIcon
 from luma_desktop.ui.branding import app_icon
+from luma_desktop.ui.display_page import DisplayPage
+from luma_desktop.ui.reminder_settings import ReminderSettings
 from luma_desktop.ui.window import MainWindow
 
 
@@ -61,28 +66,75 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     else:
         base_status = "当前找不到系统托盘。关闭窗口会退出 Luma。"
 
+    writable = True
     try:
         settings = store.initialize()
         window.status.setText(base_status)
     except (OSError, SettingsError):
         log.warning("Could not open Luma settings", exc_info=True)
         settings = Settings()
+        writable = False
         window.start_in_tray.setEnabled(False)
         window.status.setText(f"无法读取配置，正在使用默认设置。原文件保留在\n{paths.settings}")
     window.set_start_in_tray(settings.start_in_tray)
+    controls = ReminderSettings(settings.reminders)
+    window.add_section("Break", controls.break_page)
+    window.add_section("Hydration", controls.water_page)
+    reminders = ReminderRuntime(paths, settings.reminders, window, tray)
+    display_page = DisplayPage(settings.display)
+    window.add_section("Display", display_page, index=1)
 
-    def save_start_preference(enabled: bool) -> None:
+    def show_display_summary(summary: str) -> None:
+        tray.color.setChecked(display_page.enabled.isChecked())
+        reminders.display_status(summary)
+
+    display = DisplayRuntime(app, display_page, paths, settings.display, show_display_summary)
+    tray.color.toggled.connect(display_page.enabled.setChecked)
+    display_page.enabled.toggled.connect(tray.color.setChecked)
+
+    def save_preferences(updated: Settings) -> bool:
         nonlocal settings
-        updated = replace(settings, start_in_tray=enabled)
         try:
             store.save(updated)
-        except (OSError, SettingsError):
-            log.warning("Could not save the tray startup preference", exc_info=True)
-            window.set_start_in_tray(settings.start_in_tray)
+        except SettingsError as error:
+            window.status.setText(str(error))
+            return False
+        except OSError:
+            log.warning("Could not save Luma preferences", exc_info=True)
             window.status.setText("无法保存设置，请检查配置文件和目录的写入权限。")
-            return
+            return False
         settings = updated
         window.status.setText(base_status)
+        return True
+
+    def save_start_preference(enabled: bool) -> None:
+        if not save_preferences(replace(settings, start_in_tray=enabled)):
+            window.set_start_in_tray(settings.start_in_tray)
+
+    def save_reminders(page) -> None:
+        proposed = controls.proposed(page)
+        if save_preferences(replace(settings, reminders=proposed)):
+            controls.accepted(proposed)
+            reminders.configure(proposed)
+
+    for page in (controls.break_page, controls.water_page):
+        page.setEnabled(writable)
+        page.save_requested.connect(lambda page=page: save_reminders(page))
+
+    def save_display() -> None:
+        try:
+            proposed = display_page.values()
+        except ValueError as error:
+            window.status.setText(str(error))
+            return
+        if save_preferences(replace(settings, display=proposed)):
+            display.configure(proposed)
+
+    display_page.save_button.setEnabled(writable)
+    display_page.enabled.setEnabled(writable)
+    display_page.dim_enabled.setEnabled(writable)
+    tray.color.setEnabled(writable)
+    display_page.save_requested.connect(save_display)
 
     def reopen() -> None:
         window.show_front()
@@ -91,11 +143,20 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     instance.activation_requested.connect(reopen)
     window.start_in_tray_changed.connect(save_start_preference)
     window.exit_requested.connect(app.quit)
+    native_events = None
+    if app.platformName() == "windows":
+        window.winId()
+        native_events = WindowsEvents(reminders.system_event)
+        app.installNativeEventFilter(native_events)
     if not settings.start_in_tray or not can_hide():
         window.show_front()
     log.info("Luma started")
     try:
         return app.exec()
     finally:
+        if native_events is not None:
+            app.removeNativeEventFilter(native_events)
+        display.close()
+        reminders.close()
         tray.hide()
         log.info("Luma stopped")

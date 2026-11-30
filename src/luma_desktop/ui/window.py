@@ -4,7 +4,9 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QCloseEvent, QIcon
-from PySide6.QtWidgets import QCheckBox, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox, QHBoxLayout, QLabel, QListWidget, QPushButton, QStackedWidget, QVBoxLayout, QWidget,
+)
 
 from luma_desktop import APP_NAME, PRODUCT_NAME
 
@@ -19,7 +21,7 @@ class MainWindow(QWidget):
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(icon)
         self.setMinimumWidth(360)
-        self.resize(450, 310)
+        self.resize(595, 460)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(30, 24, 30, 24)
         layout.setSpacing(12)
@@ -35,17 +37,47 @@ class MainWindow(QWidget):
         layout.addWidget(QLabel("轻量桌面健康助手"))
         layout.addSpacing(12)
 
+        content = QHBoxLayout()
+        self.sections = QListWidget()
+        self.sections.setFixedWidth(105)
+        self.sections.setAccessibleName("页面导航")
+        content.addWidget(self.sections)
+        self.pages = QStackedWidget()
+        content.addWidget(self.pages, stretch=1)
+        layout.addLayout(content, stretch=1)
+        self.sections.currentRowChanged.connect(self.pages.setCurrentIndex)
+
+        self.overview = QWidget()
+        summary = QVBoxLayout(self.overview)
+        self.headline = QLabel()
+        self.headline.setWordWrap(True)
+        summary.addWidget(self.headline)
+        self.pause = QCheckBox("暂停提醒")
+        summary.addWidget(self.pause)
+        summary.addStretch()
+        self.add_section("Overview", self.overview)
+
+        self.settings_page = QWidget()
+        preferences = QVBoxLayout(self.settings_page)
         self.start_in_tray = QCheckBox("启动 Luma 时收起到托盘")
         self.start_in_tray.toggled.connect(self.start_in_tray_changed.emit)
-        layout.addWidget(self.start_in_tray)
+        preferences.addWidget(self.start_in_tray)
+        preferences.addStretch()
+        self.add_section("Settings", self.settings_page)
+        self.sections.setCurrentRow(0)
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.status)
-        layout.addStretch()
         quit_button = QPushButton("退出 Luma")
         quit_button.clicked.connect(self.exit_requested.emit)
         layout.addWidget(quit_button, alignment=Qt.AlignmentFlag.AlignLeft)
+
+    def add_section(self, name: str, page: QWidget, *, index: int | None = None) -> None:
+        if index is None:
+            index = self.pages.indexOf(self.settings_page) if self.pages.count() > 1 else self.pages.count()
+        self.pages.insertWidget(index, page)
+        self.sections.insertItem(index, name)
 
     def show_front(self) -> None:
         if self.isMinimized():

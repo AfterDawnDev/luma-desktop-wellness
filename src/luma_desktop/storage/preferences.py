@@ -1,0 +1,83 @@
+"""Values stored in the optional reminder and display sections of config.json."""
+
+from dataclasses import dataclass
+from datetime import time, timedelta
+
+from luma_desktop.reminders.policy import BreakPolicy, HydrationPolicy, WorkHours
+
+
+@dataclass(frozen=True)
+class ReminderPreferences:
+    break_enabled: bool = True
+    short_minutes: int = 20
+    short_seconds: int = 20
+    long_minutes: int = 60
+    long_rest_minutes: int = 5
+    water_enabled: bool = True
+    water_minutes: int = 45
+    daily_goal: int = 8
+    work_start: str = "09:00"
+    work_end: str = "22:00"
+
+    def policies(self) -> tuple[BreakPolicy, HydrationPolicy]:
+        if type(self.break_enabled) is not bool or type(self.water_enabled) is not bool:
+            raise ValueError("提醒开关的格式无效。")
+        for value, maximum in (
+            (self.short_minutes, 240), (self.short_seconds, 600), (self.long_minutes, 480),
+            (self.long_rest_minutes, 60), (self.water_minutes, 240), (self.daily_goal, 99),
+        ):
+            if type(value) is not int or not 1 <= value <= maximum:
+                raise ValueError("提醒间隔、时长或每日目标超出允许范围。")
+        if self.short_seconds >= 60 * self.short_minutes:
+            raise ValueError("短休息时长必须小于工作间隔。")
+        if self.long_rest_minutes >= self.long_minutes or self.long_minutes < self.short_minutes:
+            raise ValueError("长休息时长必须小于间隔，且长休息间隔不能小于短休息间隔。")
+        return (
+            BreakPolicy(
+                self.break_enabled, timedelta(minutes=self.short_minutes),
+                timedelta(seconds=self.short_seconds), timedelta(minutes=self.long_minutes),
+                timedelta(minutes=self.long_rest_minutes),
+            ),
+            HydrationPolicy(
+                self.water_enabled, timedelta(minutes=self.water_minutes), self.daily_goal,
+                WorkHours(_parse_time(self.work_start), _parse_time(self.work_end)),
+            ),
+        )
+
+
+def _parse_time(value: object) -> time:
+    if isinstance(value, str):
+        try:
+            clock = time.fromisoformat(value)
+            if value == clock.isoformat(timespec="minutes") and clock.tzinfo is None:
+                return clock
+        except ValueError:
+            pass
+    raise ValueError("工作时段请填写 24 小时制时间，例如 09:00。")
+
+
+@dataclass(frozen=True)
+class DisplayPreferences:
+    manual_kelvin: int = 4500
+    min_kelvin: int = 2500
+    max_kelvin: int = 6500
+    automatic: bool = False
+    latitude: float | None = None
+    longitude: float | None = None
+    dim_percent: int = 0
+
+    def validate(self) -> None:
+        values = (self.min_kelvin, self.manual_kelvin, self.max_kelvin)
+        if any(type(value) is not int for value in values) or not (
+            2500 <= self.min_kelvin <= self.manual_kelvin <= self.max_kelvin <= 6500
+        ):
+            raise ValueError("色温范围为 2500–6500 K，手动值须在自定义范围内。")
+        if type(self.dim_percent) is not int or not 0 <= self.dim_percent <= 60:
+            raise ValueError("软件调暗幅度须在 0–60% 之间。")
+        if type(self.automatic) is not bool:
+            raise ValueError("自动色温开关的格式无效。")
+        for value, limit in ((self.latitude, 90), (self.longitude, 180)):
+            if value is None and not self.automatic:
+                continue
+            if type(value) not in (int, float) or not -limit <= value <= limit:
+                raise ValueError("自动色温需要填写有效的纬度（±90）和经度（±180）。")

@@ -55,7 +55,7 @@ class SettingsTests(TestCase):
     def test_failed_atomic_replace_keeps_old_file_and_cleans_up(self):
         self.store.initialize()
         before = self.path.read_bytes()
-        with patch("luma_desktop.storage.settings.os.replace", side_effect=PermissionError):
+        with patch("luma_desktop.storage.atomic.os.replace", side_effect=PermissionError):
             with self.assertRaises(PermissionError):
                 self.store.save(Settings(start_in_tray=True))
         self.assertEqual(self.path.read_bytes(), before)

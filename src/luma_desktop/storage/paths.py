@@ -28,3 +28,7 @@ class AppPaths:
     @property
     def cache(self) -> Path:
         return self.local / "cache"
+
+    @property
+    def display_recovery(self) -> Path:
+        return self.local / "recovery" / "display-session.json"

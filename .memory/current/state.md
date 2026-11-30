@@ -1,9 +1,11 @@
 # Current State
 
-- Status: active
+- Status: completed
 - Started: 2026-11-30
 - Task: Build Phase 3 display control and unified Break/Hydration reminders.
 - Baseline: Phase 2 Git commit `ce5b5c3`.
-- Continue with targeted changes below the user's review threshold while the larger implementation scope awaits confirmation.
+- The user approved implementing the full Phase 3 scope.
 - Implemented reminder defaults and work-hours rules. The five focused automated tests passed.
 - Desktop checks must remain headless or use simulated backends. No new dependencies were approved for this phase.
+- Completed: unified reminders, SQLite history and daily counts, display preferences, software dimming, and opt-in Gamma with recovery.
+- Verification: 38 tests passed in offscreen mode. Real Windows display/HDR/hot-plug and long-duration acceptance remains scheduled for release testing.

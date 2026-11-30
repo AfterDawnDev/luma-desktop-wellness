@@ -1,0 +1,23 @@
+# Luma 技术架构
+
+## 应用结构
+
+入口 `luma_desktop.__main__` 创建 Qt 应用与 Windows 应用标识。`core/application.py` 管理单实例、托盘、配置和服务的启停。`ui/` 展示状态和接受操作，平台调用留在 `platform/`。
+
+提醒周期由 `reminders/scheduler.py` 计算。运行时使用一个 Qt 定时器采样键鼠空闲、免打扰和本地时间。调度器比较稳定的经过时间和本地时间，避免休眠、手动改时钟或定时器长期卡顿后补弹一堆提醒。还会监听 Windows 的休眠、唤醒和系统时钟通知。[Windows 电源通知](https://learn.microsoft.com/en-us/windows/win32/power/wm-powerbroadcast)
+
+提醒在八秒内合并。长休息与短休息同批到期时，优先显示长休息。每个动作写入 SQLite，只有「完成」计入完成次数。配置采用版本化 JSON 和原子写入，已有第一版配置缺少新增字段时会使用默认值。
+
+## 显示边界和恢复流程
+
+原生 Gamma 控制仅在用户为本次运行开启后工作。Luma 先辨认显示器与色彩状态，把原始曲线及即将写入的曲线保存到 `%LOCALAPPDATA%\Luma\recovery\display-session.json`，再写入并读回核对。设置通过工作线程串行执行。
+
+HDR、高级色彩、身份无法核验和镜像显示路径都可能导致 Luma 停用色温。显示温度是调节目标，实际白点受显示器本身影响。Windows 允许系统或其他应用覆盖 Gamma，有些驱动也可能拒绝请求，甚至在没有改变画面时报告成功。[Microsoft Gamma API 说明](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-setdevicegammaramp)
+
+退出或关闭色温时，Luma 尝试恢复仍归它控制的曲线。异常退出后，打开 **Display**，点击「尝试恢复 Luma 的色温改动」。如果显示器已拔掉、切换到 HDR，或当前曲线与记录不符，应用会保留记录并说明原因。软件调暗用可穿透输入的画面遮罩，对显示器背光无改动。
+
+自动色温用手动填写的坐标离线估算日出日落。极昼或极夜下无可计算的日出日落时，使用保存的手动色温。[NOAA 日出日落计算](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)
+
+## 验证范围
+
+单元测试使用模拟时间和模拟显示器。Qt 应用集成测试使用 `offscreen` 后端与临时配置。真实显示器的 HDR、热插拔、驱动限幅与异常退出恢复仍需在隔离设备上验收。

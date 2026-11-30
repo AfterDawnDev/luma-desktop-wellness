@@ -1,0 +1,177 @@
+"""Serialize native color changes off the GUI thread."""
+
+from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import datetime
+import logging
+from time import monotonic
+
+from PySide6.QtCore import QTimer
+
+from luma_desktop.display.gamma import DisplayStatus, GammaBackend, GammaService
+from luma_desktop.display.sun import solar_kelvin
+from luma_desktop.platform.windows_display import WindowsGammaBackend
+from luma_desktop.ui.dimmer import SoftwareDimmer
+
+
+log = logging.getLogger("luma_desktop")
+
+
+class _UnavailableDisplay:
+    def monitors(self) -> list:
+        return []
+
+
+class DisplayRuntime:
+    def __init__(self, app, page, paths, preferences, publish_summary, *,
+                 backend: GammaBackend | None = None) -> None:
+        self.page = page
+        self.preferences = preferences
+        self.publish_summary = publish_summary
+        selected = backend or (WindowsGammaBackend() if app.platformName() == "windows"
+                               else _UnavailableDisplay())
+        self.gamma = GammaService(selected, paths.display_recovery)
+        self.dimmer = SoftwareDimmer(app)
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="luma-display")
+        self._future: Future | None = None
+        self._job = ""
+        self._running = False
+        self._restore_requested = False
+        self._restore_explicit = False
+        self._inspect_requested = False
+        self._kelvin = 6500
+        self._next_tick = 0.0
+        self._no_sun = False
+        self._failure_detail = ""
+        self.timer = QTimer(page)
+        self.timer.setInterval(250)
+        self.timer.timeout.connect(self._advance)
+        page.enabled.toggled.connect(self._toggle)
+        page.dim_enabled.toggled.connect(self._set_dim)
+        page.restore_requested.connect(self.request_restore)
+        page.inspect_requested.connect(self._inspect)
+        start_message = "色温已关闭。"
+        if self.gamma.needs_recovery:
+            start_message = "上次的显示设置可能仍待恢复。请先尝试恢复。"
+        self._publish(start_message, "色温关闭")
+
+    def configure(self, preferences) -> None:
+        self.preferences = preferences
+        self._set_dim(self.page.dim_enabled.isChecked())
+        self._next_tick = 0.0
+        self._advance()
+
+    def _toggle(self, enabled: bool) -> None:
+        self._failure_detail = ""
+        self._running = enabled
+        self._next_tick = 0.0
+        if not enabled:
+            self._restore_requested = True
+        self.timer.start()
+        self._advance()
+
+    def request_restore(self) -> None:
+        self._failure_detail = ""
+        self._running = False
+        self._uncheck_color()
+        self._restore_requested = True
+        self._restore_explicit = True
+        self.timer.start()
+        self._advance()
+
+    def _inspect(self) -> None:
+        self._inspect_requested = True
+        self.timer.start()
+        self._advance()
+
+    def _uncheck_color(self) -> None:
+        previous = self.page.enabled.blockSignals(True)
+        self.page.enabled.setChecked(False)
+        self.page.enabled.blockSignals(previous)
+
+    def _set_dim(self, enabled: bool) -> None:
+        self.dimmer.set_level(self.preferences.dim_percent if enabled else 0)
+
+    def _advance(self) -> None:
+        if self._future is not None:
+            if not self._future.done():
+                return
+            self._complete()
+        if self._restore_requested:
+            explicit = self._restore_explicit
+            self._restore_requested = self._restore_explicit = False
+            self._job = "restore"
+            self._future = self._executor.submit(self.gamma.restore, explicit=explicit)
+            self.timer.start()
+            return
+        if self._inspect_requested:
+            self._inspect_requested = False
+            self._job = "inspect"
+            self._future = self._executor.submit(self.gamma.inspect)
+            return
+        if not self._running:
+            self.timer.stop()
+            return
+        now = monotonic()
+        if now < self._next_tick:
+            return
+        preferred = self.preferences
+        target = preferred.manual_kelvin
+        self._no_sun = False
+        if preferred.automatic:
+            solar = solar_kelvin(datetime.now().astimezone(), preferred.latitude, preferred.longitude)
+            if solar is not None:
+                target = max(preferred.min_kelvin, min(preferred.max_kelvin, solar))
+            else:
+                self._no_sun = True
+        difference = target - self._kelvin
+        self._kelvin += max(-300, min(300, difference))
+        self._next_tick = now + (5 if self._kelvin == target else 1)
+        self._job = "apply"
+        self._future = self._executor.submit(self.gamma.apply, self._kelvin)
+
+    def _complete(self) -> None:
+        try:
+            status = self._future.result()
+        except (OSError, ValueError):
+            log.warning("Display operation could not be verified", exc_info=True)
+            status = DisplayStatus("无法核对显示状态。可尝试恢复或通过 Windows 设置调整。", blocked=True)
+        finally:
+            self._future = None
+        if self._job == "inspect":
+            self.page.status.setText(status.message)
+            return
+        detail = status.message
+        if self._job == "apply" and status.applied and not status.blocked:
+            summary = f"色温目标 {self._kelvin} K（{status.applied} 台）"
+            if self._no_sun:
+                detail += " 当地今天没有可计算的日出日落，已使用手动色温。"
+        else:
+            summary = "色温关闭" if not status.blocked else "色温未确认"
+        if status.blocked:
+            self._running = False
+            self._uncheck_color()
+            if self._job == "apply" and not status.recovery_pending:
+                self._failure_detail = detail
+                self._restore_requested = True
+        if self._job == "restore" and self._failure_detail:
+            detail = f"{self._failure_detail}\n{detail}"
+            self._failure_detail = ""
+        if self._job == "restore" and not status.blocked:
+            self._kelvin = 6500
+        self._publish(detail, summary)
+
+    def _publish(self, detail: str, summary: str) -> None:
+        self.page.status.setText(detail)
+        self.publish_summary(summary)
+
+    def close(self) -> None:
+        self.timer.stop()
+        self.dimmer.close()
+        try:
+            result = self._executor.submit(self.gamma.restore).result()
+            if result.recovery_pending:
+                log.warning("Display recovery is still pending")
+        except (OSError, ValueError):
+            log.warning("Could not restore Luma display settings", exc_info=True)
+        finally:
+            self._executor.shutdown()

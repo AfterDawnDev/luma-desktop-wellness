@@ -1,11 +1,12 @@
 """Versioned configuration with atomic writes."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, fields
 import json
 from math import isfinite
-import os
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+
+from .atomic import write_json
+from .preferences import DisplayPreferences, ReminderPreferences
 
 
 SCHEMA_VERSION = 1
@@ -18,6 +19,8 @@ class SettingsError(ValueError):
 @dataclass(frozen=True)
 class Settings:
     start_in_tray: bool = False
+    reminders: ReminderPreferences = ReminderPreferences()
+    display: DisplayPreferences = DisplayPreferences()
 
 
 class SettingsStore:
@@ -26,7 +29,7 @@ class SettingsStore:
 
     def load(self) -> Settings:
         data = self._read()
-        return Settings(start_in_tray=data.get("start_in_tray", False))
+        return self._decode(data)
 
     def initialize(self) -> Settings:
         if not self.path.exists():
@@ -37,23 +40,16 @@ class SettingsStore:
         if type(settings.start_in_tray) is not bool:
             raise SettingsError("启动到托盘必须是开或关。")
         data = self._read()
-        data["start_in_tray"] = settings.start_in_tray
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        temp_path = None
+        self._decode(data)
         try:
-            with NamedTemporaryFile(
-                mode="w", encoding="utf-8", newline="\n", dir=self.path.parent,
-                prefix=".luma-config-", suffix=".tmp", delete=False,
-            ) as handle:
-                temp_path = Path(handle.name)
-                json.dump(data, handle, ensure_ascii=False, indent=2, allow_nan=False)
-                handle.write("\n")
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp_path, self.path)
-        finally:
-            if temp_path is not None:
-                temp_path.unlink(missing_ok=True)
+            settings.reminders.policies()
+            settings.display.validate()
+        except ValueError as error:
+            raise SettingsError(str(error)) from error
+        data["start_in_tray"] = settings.start_in_tray
+        for key in ("reminders", "display"):
+            data.setdefault(key, {}).update(asdict(getattr(settings, key)))
+        write_json(self.path, data)
 
     def _read(self) -> dict:
         try:
@@ -77,6 +73,23 @@ class SettingsStore:
         if type(data.get("start_in_tray", False)) is not bool:
             raise SettingsError("启动到托盘必须是开或关。")
         return data
+
+    @staticmethod
+    def _decode(data: dict) -> Settings:
+        sections = {}
+        for key, model in (("reminders", ReminderPreferences), ("display", DisplayPreferences)):
+            values = data.get(key, {})
+            if not isinstance(values, dict):
+                raise SettingsError(f"配置段 {key} 的格式无效。")
+            sections[key] = model(**{field.name: values[field.name] for field in fields(model)
+                                      if field.name in values})
+        settings = Settings(start_in_tray=data.get("start_in_tray", False), **sections)
+        try:
+            settings.reminders.policies()
+            settings.display.validate()
+        except ValueError as error:
+            raise SettingsError(str(error)) from error
+        return settings
 
 
 def _invalid_constant(value: str) -> None:
