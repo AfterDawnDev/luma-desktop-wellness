@@ -1,8 +1,7 @@
 # Current Plan
 
-1. Archive the Phase 1 snapshot and record the approved architecture and license.
-2. Build the package entry point and application paths.
-3. Implement versioned settings, launch and exit, system tray, and single-instance activation.
-4. Install PySide6 in the approved project virtual environment.
-5. Exercise launch, reopen, second launch, quit, and configuration safety.
-6. Commit the verified foundation to local Git.
+1. Archive the Phase 2 snapshot and verify the Windows display API constraints.
+2. Introduce the reminder rules for default intervals and local work hours.
+3. After scope confirmation, connect the shared scheduler, reminder UI and SQLite event history.
+4. Implement the opt-in display service, capability checks, rollback and an independent software dimmer.
+5. Run automated tests with fake time and displays, then commit verified work to local Git.

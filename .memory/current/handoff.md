@@ -1,7 +1,7 @@
 # Handoff
 
-Phase 2 is complete. Luma launches from the source tree using PySide6 Essentials. Startup, shutdown, tray behavior, single-instance activation, versioned settings and local logs are in place.
+Phase 3 has started from `ce5b5c3`. Use the existing Qt virtual environment. Test with no displayed windows, with temporary data, fake clocks and fake displays.
 
-Run and test commands are in `README.md`. All eight regression tests passed. Keep the user's active desktop free during future testing and use Qt offscreen tests or ask before using the desktop. Isolate settings and logs in test fixtures.
+The Phase 3 >100-line scope was sent for user confirmation. `reminders/policy.py` defines the verified defaults and handles work hours spanning midnight. Read responses before starting scheduler, UI, SQLite or display implementation.
 
-Before replacing this snapshot, archive it under `.memory/archive/2026-11-30-luma-foundation/`. Phase 3 covers the display backend, break and hydration reminders, and a shared scheduler. Follow the user's change-size and installation confirmation rules.
+Begin with reminders and save display effects only after they have been read back successfully. For Gamma documentation see Microsoft Learn's SetDeviceGammaRamp and GetDeviceGammaRamp references.

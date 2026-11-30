@@ -1,10 +1,8 @@
 # Current Todo
 
-- [x] Read required Memory files and archive the Phase 1 snapshot.
-- [x] Verify base interpreter and SQLite.
-- [x] Define and verify package metadata, brand identifiers, and license.
-- [x] Initialize local Git and commit the baseline.
-- [x] Build the branded Windows initialization, settings and tray workflow.
-- [x] Install and verify the approved Qt modules in the local virtual environment.
-- [x] Verify the foundation, including hidden-start and single-instance cases.
-- [x] End the isolated test process and stop using the live desktop.
+- [x] Read and preserve the Phase 2 context.
+- [x] Check primary Windows documentation for Gamma reads, writes and compatibility.
+- [x] Verify reminder rules, including work hours across midnight.
+- [ ] Build the unified scheduling and history pipeline.
+- [ ] Build the opt-in display and recovery pipeline.
+- [ ] Verify Qt flows without using the active desktop.

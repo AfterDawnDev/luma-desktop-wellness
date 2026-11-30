@@ -1,11 +1,9 @@
 # Current State
 
-- Status: completed
+- Status: active
 - Started: 2026-11-30
-- Task: Build and verify the Phase 2 Windows foundation for Luma Desktop Wellness.
-- Confirmed: a standalone Python/PySide6 project with selective reuse, Apache-2.0 for Luma, and opt-in Gamma with compatibility checks in Phase 3.
-- Environment: Python 3.12.10 at `D:\AgentDevRoot\Python312\python.exe` with SQLite available. PySide6 was absent from this interpreter.
-- Completed: package metadata, product name and ID constants, Apache-2.0 license, and local build ignores.
-- Approved: Phase 2 implementation and dependency installation in the project virtual environment.
-- Local Git baseline: `a32d89b` on `main`.
-- Phase 2: app startup and exit, local configuration and logging, tray, single-instance reopen, and eight regression tests.
+- Task: Build Phase 3 display control and unified Break/Hydration reminders.
+- Baseline: Phase 2 Git commit `ce5b5c3`.
+- Continue with targeted changes below the user's review threshold while the larger implementation scope awaits confirmation.
+- Implemented reminder defaults and work-hours rules. The five focused automated tests passed.
+- Desktop checks must remain headless or use simulated backends. No new dependencies were approved for this phase.

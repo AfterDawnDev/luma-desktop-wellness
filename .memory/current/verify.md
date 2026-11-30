@@ -1,10 +1,6 @@
 # Verification
 
-- Phase 1 archive: checked all five files against the live snapshot before replacing it.
-- Environment: Python 3.12.10 x64, `sqlite3` and `venv` imports available.
-- PySide6 Essentials and Shiboken6 6.10.2 are installed in `D:\AgentDevRoot\Luma\.venv`. `pip check` passed.
-- Python 3.12 with bytecode disabled: imported `luma_desktop`, parsed `pyproject.toml`, matched the product identifiers and confirmed `LICENSE` is present.
-- Strict UTF-8 decoding and BOM scan passed for the package and policy files.
-- Automated: `python -B -m unittest discover -v` passed all eight tests with the project virtual environment and the source directory on `PYTHONPATH`. Named-pipe integration used approved execution and Qt offscreen mode.
-- Windows desktop smoke: saw preference persist, closing and minimizing hide the window, repeat launch restore the original window, and Exit end the process. Reopening an initially hidden window was verified by the offscreen integration test.
-- At user request, live desktop automation stopped. Confirmed the remaining isolated test process exited.
+- Phase 2 baseline: eight tests passed at `ce5b5c3`.
+- Microsoft documents that Gamma writes can report success without changing the display and that results are undefined with HDR. A production backend must read back changes before reporting success.
+- `python -B -m unittest tests.test_reminder_policy -v` passed five tests with `PYTHONPATH=src`; no windows or display operations were used.
+- Integrated Phase 3 runtime tests are pending.
