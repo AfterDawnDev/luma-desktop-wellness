@@ -121,8 +121,10 @@ class ReminderRuntime:
         self.popup.present(state)
         rests = sum(self._counts.get(kind, 0) for kind in (Kind.SHORT_BREAK, Kind.LONG_BREAK))
         water = self._counts.get(Kind.HYDRATION, 0)
+        activity = self._counts.get(Kind.ACTIVITY, 0)
         next_rest = _remaining(state.seconds_to_break)
         next_water = _remaining(state.seconds_to_water)
+        next_activity = _remaining(state.seconds_to_activity)
         if self.scheduler.paused:
             summary = "提醒已暂停"
         elif idle >= self.scheduler.IDLE_LIMIT:
@@ -131,9 +133,12 @@ class ReminderRuntime:
             summary = "免打扰期间暂不弹出提醒"
         else:
             summary = f"下次休息 {next_rest}  ·  下次喝水 {next_water}"
+            if state.seconds_to_activity is not None:
+                summary += f"  ·  下次活动 {next_activity}"
         self.tray.next_reminder.setText(summary)
         text = (f"{self._display_status}\n\n{summary}\n\n"
-                f"今天休息 {rests} 次  ·  喝水 {water}/{self.scheduler.water.daily_goal} 次")
+                f"今天休息 {rests} 次  ·  喝水 {water}/{self.scheduler.water.daily_goal} 次"
+                f"  ·  活动 {activity} 次")
         if self._history_issue:
             text += f"\n{self._history_issue}"
         if self.window.headline.text() != text:

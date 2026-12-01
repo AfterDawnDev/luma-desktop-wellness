@@ -1,7 +1,10 @@
 from datetime import datetime, time, timedelta
 from unittest import TestCase
 
-from luma_desktop.reminders.policy import BreakPolicy, HydrationPolicy, WorkHours
+from luma_desktop.reminders.policy import (
+    ActivityPolicy, BreakPolicy, HydrationPolicy, WorkHours,
+)
+from luma_desktop.storage.preferences import ReminderPreferences
 
 
 def local_time(hour: int, minute: int = 0) -> datetime:
@@ -41,3 +44,18 @@ class ReminderPolicyTests(TestCase):
             HydrationPolicy(interval=timedelta(0))
         with self.assertRaises(ValueError):
             HydrationPolicy(daily_goal=0)
+
+    def test_activity_defaults_to_fifty_minutes(self):
+        activity = ActivityPolicy()
+        self.assertTrue(activity.enabled)
+        self.assertEqual(activity.interval, timedelta(minutes=50))
+        with self.assertRaises(ValueError):
+            ActivityPolicy(interval=timedelta(0))
+
+    def test_reminder_preferences_build_the_activity_rule(self):
+        _, _, activity = ReminderPreferences(activity_minutes=30).policies()
+        self.assertEqual(activity, ActivityPolicy(True, timedelta(minutes=30)))
+        with self.assertRaises(ValueError):
+            ReminderPreferences(activity_minutes=0).policies()
+        with self.assertRaises(ValueError):
+            ReminderPreferences(activity_enabled="yes").policies()

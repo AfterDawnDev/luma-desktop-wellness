@@ -1,26 +1,21 @@
-# Luma 交接入口
+# Handoff
 
-在 `D:\AgentDevRoot\Luma` 接手。按 [AGENTS.md](../../AGENTS.md) 和 [记忆协议](../MEMORY.md) 读取 [当前状态](state.md)、[计划](plan.md)、[待办](todo.md) 与 [验证](verify.md)，再看 [完整产品需求](../project/requirements.md) 和 [协作规则](../project/rules.md)。[第三阶段归档](../archive/2026-11-30-luma-core/handoff.md) 保留运行环境信息。前两阶段也已归档。
+Phase 4 Batch A (Activity) is implemented and verified; 44 offscreen tests pass. Next is Batch B, Insights.
 
-## 已经做完
+## How Activity is wired
 
-- `a32d89b` 保存调研和项目命名；`ce5b5c3` 保存应用启动、托盘、单实例和配置。上游调研的固定提交与许可证见 [技术调研](../../docs/TECHNICAL_RESEARCH.md)。
-- `a7a4986` 保存提醒默认规则；`bcfde56` 把休息、喝水、合并提示、空闲和全屏处理、历史及今日计数接进正常启动入口。
-- 显示已实现手动色温、离线日出日落、软调暗、驱动读回确认和显示恢复记录。色温默认关闭，每次运行需主动启用。当前证据是模拟显示器与无窗口测试，多屏真机表现仍待验收。
-- 本地 Git 主分支为 `main`。完整应用和源码入口使用说明见 [README](../../README.md)，测试范围见 [测试报告](../../docs/TEST_REPORT.md)。
+- `reminders/policy.py` holds `ActivityPolicy` (default 50 minutes, enabled). `storage/preferences.py` exposes `activity_enabled` and `activity_minutes` and returns three policies.
+- `reminders/scheduler.py` owns `Kind.ACTIVITY`: `_interval`, `tick`, `snapshot().seconds_to_activity`, `can_resolve`, `start_rest` and `configure` all treat it as a prompt without a rest timer. Only `LONG_BREAK` and `SHORT_BREAK` start a rest.
+- `ui/reminder_popup.py` rotates the two prompts in `ACTIVITY_PROMPTS`; `ui/reminder_settings.py` builds pages from `NUMBER_FIELDS` and `TIME_FIELDS`, so another kind needs one table entry and one section line in `core/application.py`.
+- History already stores `kind` as text, so new kinds need no schema migration.
 
-## 接手后的第一步
+## Next: Batch B (Insights)
 
-1. 确认当前阶段、工作区状态和 [需求](../project/requirements.md)。第四阶段通常先接 Activity 和完成记录，再完善 Insights、开机启动和界面。
-2. 把 Activity 加入原来的统一调度器和合并提醒窗口，复用托盘暂停、空闲、睡眠和免打扰。Activity 默认间隔和完成率统计口径尚未定，先明确这些行为再承诺结果。避免为活动单开循环计时器。
-3. Insights 要读取 SQLite 的休息、喝水、活动记录，支持今天与最近七天。为已有数据库保留旧数据，需改表时使用版本迁移。开机启动应是用户可控的 Windows 适配项，保留启动到托盘设置与原有生命周期。
-4. 先看 [代码入口地图](../project/architecture.md) 和 [架构文档](../../docs/ARCHITECTURE.md)。遵守小步提交、主要阶段汇报和单次超过 100 行代码先确认。这次交接仅整理资料，下一阶段开发需按用户的最新指示推进。
-5. 第五阶段做隔离 Windows 的实机验收、安装包及独立 `Luma.exe`。构建或安装新工具前先说明用途、费用或兼容影响，并确认 `D:\AgentDevRoot` 下的安装位置。
+Read `storage/history.py` (`reminder_events` with `kind`, `action`, `recorded_at`, `local_day`). Today and last-seven-day counts, completion rate over responded prompts, empty state, and wording that explains the denominator. No health scoring or medical framing.
 
-## 本地验证
+## Constraints
 
-优先使用已有 `.venv`。从项目根目录运行 [测试报告](../../docs/TEST_REPORT.md) 的 PowerShell 命令，确保 `QT_QPA_PLATFORM=offscreen`，配置和数据用临时目录，色温使用模拟后端。最近基线为 38 项通过。
-
-不要操作当前用户的桌面、鼠标或真实显示设置。要做真机验证，先获得用户同意并确认隔离环境。若 Windows 限制命名管道或临时目录造成 `WinError 5`，先看 [Windows 环境排错笔记](../lessons/pitfalls.md)，不要因权限报错重写应用或调整系统权限。
-
-交接文档提交之外，工作区原有的权限排错文件和笔记留在原处。
+- Do not exceed 100 lines of code in one change without confirming the scope first.
+- Default to `QT_QPA_PLATFORM=offscreen` and temporary data; never take over the user's desktop.
+- Confined shell writes inside subdirectories and Git index writes need full access. Do not re-fix permissions; see `.memory/lessons/pitfalls.md`.
+- Read `.memory/project/requirements.md` for delivery scope and `.memory/project/rules.md` for collaboration rules.

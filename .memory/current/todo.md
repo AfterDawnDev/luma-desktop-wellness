@@ -1,12 +1,9 @@
 # Current Todo
 
-- [x] Read the required Memory files and current project documents.
-- [x] Preserve the five-file Phase 3 snapshot.
-- [x] Write the product requirements and the continuation instructions.
-- [x] Verify the handoff files, links and encoding.
-
-## For the next development session
-
-- [ ] Confirm the next implementation batch under the user's change-size rule.
-- [ ] Complete Activity, Insights, start on login and UI refinement.
-- [ ] Verify release hardware behavior in an approved isolated environment and deliver the standalone EXE and installer.
+- [x] Read the handoff entry, product requirements, rules and reminder implementation.
+- [x] Archive the handoff-prep snapshot and check the baseline (`510e61a`).
+- [x] Confirm Activity defaults and the completion-rate definition with the user.
+- [x] Batch A: Activity reminder integrated into the shared scheduler and popup.
+- [ ] Batch B: Insights page reading today and the last seven days.
+- [ ] Batch C: optional start on login and interface refinement.
+- [ ] Headless verification and a local Git checkpoint per batch.

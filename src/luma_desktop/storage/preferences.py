@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 from datetime import time, timedelta
 
-from luma_desktop.reminders.policy import BreakPolicy, HydrationPolicy, WorkHours
+from luma_desktop.reminders.policy import (
+    ActivityPolicy, BreakPolicy, HydrationPolicy, WorkHours,
+)
 
 
 @dataclass(frozen=True)
@@ -16,15 +18,20 @@ class ReminderPreferences:
     water_enabled: bool = True
     water_minutes: int = 45
     daily_goal: int = 8
+    activity_enabled: bool = True
+    activity_minutes: int = 50
     work_start: str = "09:00"
     work_end: str = "22:00"
 
-    def policies(self) -> tuple[BreakPolicy, HydrationPolicy]:
-        if type(self.break_enabled) is not bool or type(self.water_enabled) is not bool:
+    def policies(self) -> tuple[BreakPolicy, HydrationPolicy, ActivityPolicy]:
+        if any(type(value) is not bool for value in (
+            self.break_enabled, self.water_enabled, self.activity_enabled,
+        )):
             raise ValueError("提醒开关的格式无效。")
         for value, maximum in (
             (self.short_minutes, 240), (self.short_seconds, 600), (self.long_minutes, 480),
             (self.long_rest_minutes, 60), (self.water_minutes, 240), (self.daily_goal, 99),
+            (self.activity_minutes, 240),
         ):
             if type(value) is not int or not 1 <= value <= maximum:
                 raise ValueError("提醒间隔、时长或每日目标超出允许范围。")
@@ -42,6 +49,7 @@ class ReminderPreferences:
                 self.water_enabled, timedelta(minutes=self.water_minutes), self.daily_goal,
                 WorkHours(_parse_time(self.work_start), _parse_time(self.work_end)),
             ),
+            ActivityPolicy(self.activity_enabled, timedelta(minutes=self.activity_minutes)),
         )
 
 

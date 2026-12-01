@@ -80,6 +80,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     controls = ReminderSettings(settings.reminders)
     window.add_section("Break", controls.break_page)
     window.add_section("Hydration", controls.water_page)
+    window.add_section("Activity", controls.activity_page)
     reminders = ReminderRuntime(paths, settings.reminders, window, tray)
     display_page = DisplayPage(settings.display)
     window.add_section("Display", display_page, index=1)
@@ -117,7 +118,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
             controls.accepted(proposed)
             reminders.configure(proposed)
 
-    for page in (controls.break_page, controls.water_page):
+    for page in (controls.break_page, controls.water_page, controls.activity_page):
         page.setEnabled(writable)
         page.save_requested.connect(lambda page=page: save_reminders(page))
 

@@ -1,9 +1,9 @@
 # Current State
 
-- Status: completed
+- Status: in_progress
 - Started: 2026-12-01
-- Completed: 2026-12-01
-- Task: Prepare the project-local handoff for continued development.
-- Application baseline: `bcfde56` on local `main`. Phases 1–3 are implemented and tested in the available headless environment.
-- Next development phase: Activity, Insights, optional start on login, and UI refinement.
-- Start from `.memory/current/handoff.md`; the durable product scope is in `.memory/project/requirements.md`.
+- Task: Phase 4 — Activity reminders (done) and habit statistics (next).
+- Baseline: `510e61a`; Batch A is implemented and verified, awaiting its Git checkpoint.
+- Batch A shipped: `ActivityPolicy` (default 50 minutes, enabled), `Kind.ACTIVITY` in the shared scheduler and merge window, rotating stand-up/stretch prompt in the single popup, Activity settings page, today's activity count in the overview and tray summary. No database migration was needed.
+- Product scope and open points: `.memory/project/requirements.md`. Completion rate uses responded prompts (complete + skip + snooze) as its denominator, confirmed by the user on 2026-12-01.
+- Environment: confined shell can read the repository; writes inside subdirectories and Git index writes need full access.

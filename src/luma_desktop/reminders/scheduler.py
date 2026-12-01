@@ -4,13 +4,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from .policy import BreakPolicy, HydrationPolicy
+from .policy import ActivityPolicy, BreakPolicy, HydrationPolicy
 
 
 class Kind(StrEnum):
     LONG_BREAK = "long_break"
     SHORT_BREAK = "short_break"
     HYDRATION = "hydration"
+    ACTIVITY = "activity"
 
 
 class Action(StrEnum):
@@ -30,6 +31,7 @@ class Snapshot:
     pending: tuple[Kind, ...]
     seconds_to_break: int | None
     seconds_to_water: int | None
+    seconds_to_activity: int | None
     resting: Kind | None
     rest_seconds: int
 
@@ -40,9 +42,13 @@ class ReminderScheduler:
     IDLE_LIMIT = 2 * 60
     MAX_TICK_GAP = 15
 
-    def __init__(self, breaks: BreakPolicy, water: HydrationPolicy) -> None:
+    def __init__(
+        self, breaks: BreakPolicy, water: HydrationPolicy,
+        activity: ActivityPolicy | None = None,
+    ) -> None:
         self.breaks = breaks
         self.water = water
+        self.activity = activity or ActivityPolicy()
         self.paused = False
         self._cycles = {kind: _Cycle(self._interval(kind)) for kind in Kind}
         self._last: tuple[float, float] | None = None
@@ -57,6 +63,8 @@ class ReminderScheduler:
     def _interval(self, kind: Kind) -> float:
         if kind == Kind.HYDRATION:
             return self.water.interval.total_seconds()
+        if kind == Kind.ACTIVITY:
+            return self.activity.interval.total_seconds()
         if kind == Kind.LONG_BREAK:
             return self.breaks.long_interval.total_seconds()
         return self.breaks.short_interval.total_seconds()
@@ -66,7 +74,10 @@ class ReminderScheduler:
         self._waiting_since = None
         self._showing = False
 
-    def configure(self, breaks: BreakPolicy, water: HydrationPolicy) -> None:
+    def configure(
+        self, breaks: BreakPolicy, water: HydrationPolicy,
+        activity: ActivityPolicy | None = None,
+    ) -> None:
         if breaks != self.breaks:
             self.breaks = breaks
             for kind in (Kind.LONG_BREAK, Kind.SHORT_BREAK):
@@ -79,6 +90,13 @@ class ReminderScheduler:
             self.water = water
             if timing_changed:
                 self._cycles[Kind.HYDRATION] = _Cycle(self._interval(Kind.HYDRATION))
+        if activity is not None and activity != self.activity:
+            timing_changed = (activity.enabled, activity.interval) != (
+                self.activity.enabled, self.activity.interval,
+            )
+            self.activity = activity
+            if timing_changed:
+                self._cycles[Kind.ACTIVITY] = _Cycle(self._interval(Kind.ACTIVITY))
 
     def tick(
         self, monotonic: float, local: datetime, *, idle: float = 0, suppress: bool = False,
@@ -107,6 +125,8 @@ class ReminderScheduler:
                 self._cycles[Kind.SHORT_BREAK] = _Cycle(self._interval(Kind.SHORT_BREAK))
         if self.water.enabled and in_hours and self._water_hours:
             self._advance(Kind.HYDRATION, credit)
+        if self.activity.enabled:
+            self._advance(Kind.ACTIVITY, credit)
         self._water_hours = in_hours
 
         if any(cycle.pending for cycle in self._cycles.values()):
@@ -136,17 +156,20 @@ class ReminderScheduler:
         reset = self._cycles
         secs_break = round(min(reset[Kind.LONG_BREAK].remaining, reset[Kind.SHORT_BREAK].remaining))
         secs_water = round(reset[Kind.HYDRATION].remaining)
+        secs_activity = round(reset[Kind.ACTIVITY].remaining)
         show = self._can_prompt and (self._showing or resting is not None)
         return Snapshot(
             pending if show else (),
             secs_break if self.breaks.enabled else None,
             secs_water if self.water.enabled and self._water_hours else None,
+            secs_activity if self.activity.enabled else None,
             resting if self._can_prompt else None,
             max(0, int(end - self._now + 0.999)),
         )
 
     def start_rest(self, kind: Kind) -> bool:
-        if kind == Kind.HYDRATION or self._rest or kind not in self.snapshot().pending:
+        if (kind not in (Kind.LONG_BREAK, Kind.SHORT_BREAK) or self._rest
+                or kind not in self.snapshot().pending):
             return False
         duration = self.breaks.long_duration if kind == Kind.LONG_BREAK else self.breaks.short_duration
         self._rest = (kind, self._now + duration.total_seconds())
@@ -156,7 +179,8 @@ class ReminderScheduler:
         state = self.snapshot()
         if kind == state.resting:
             return action != Action.COMPLETE or state.rest_seconds == 0
-        return kind in state.pending and (kind == Kind.HYDRATION or action != Action.COMPLETE)
+        breaks = kind in (Kind.LONG_BREAK, Kind.SHORT_BREAK)
+        return kind in state.pending and (not breaks or action != Action.COMPLETE)
 
     def resolve(self, kind: Kind, action: Action) -> None:
         if not self.can_resolve(kind, action):

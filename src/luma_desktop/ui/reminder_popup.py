@@ -11,7 +11,13 @@ LABELS = {
     Kind.LONG_BREAK: "长休息",
     Kind.SHORT_BREAK: "短休息",
     Kind.HYDRATION: "喝水",
+    Kind.ACTIVITY: "活动",
 }
+
+ACTIVITY_PROMPTS = (
+    "起身走动两分钟，让血液循环起来。",
+    "肩颈和腰背各拉伸 20 秒，再继续。",
+)
 
 
 class ReminderPopup(QDialog):
@@ -43,12 +49,13 @@ class ReminderPopup(QDialog):
             layout.addWidget(group)
             self.rows[kind] = (group, detail, primary)
         self._resting = None
+        self._activity_prompt = 0
 
     def _primary(self, kind: Kind) -> None:
-        if kind == Kind.HYDRATION or kind == self._resting:
-            self.respond.emit(kind, Action.COMPLETE)
-        else:
+        if kind in (Kind.LONG_BREAK, Kind.SHORT_BREAK) and kind != self._resting:
             self.start_rest.emit(kind)
+        else:
+            self.respond.emit(kind, Action.COMPLETE)
 
     def present(self, state: Snapshot) -> None:
         visible = set(state.pending)
@@ -58,10 +65,17 @@ class ReminderPopup(QDialog):
         if not visible:
             self.hide()
             return
+        activity_was_shown = self.rows[Kind.ACTIVITY][0].isVisible()
         for kind, (group, detail, primary) in self.rows.items():
             group.setVisible(kind in visible)
             if kind == Kind.HYDRATION:
                 detail.setText("喝一杯水，完成后重新计时。")
+                primary.setText("完成")
+                primary.setEnabled(True)
+            elif kind == Kind.ACTIVITY:
+                if not activity_was_shown:
+                    self._activity_prompt += 1
+                detail.setText(ACTIVITY_PROMPTS[self._activity_prompt % len(ACTIVITY_PROMPTS)])
                 primary.setText("完成")
                 primary.setEnabled(True)
             elif kind == self._resting:

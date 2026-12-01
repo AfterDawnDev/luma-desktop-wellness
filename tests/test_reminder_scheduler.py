@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from luma_desktop.platform.windows_events import system_event
-from luma_desktop.reminders.policy import BreakPolicy, HydrationPolicy, WorkHours
+from luma_desktop.reminders.policy import ActivityPolicy, BreakPolicy, HydrationPolicy, WorkHours
 from luma_desktop.reminders.scheduler import Action, Kind, ReminderScheduler
 from luma_desktop.storage.history import ReminderHistory
 
@@ -108,6 +108,40 @@ class SchedulerTests(TestCase):
         self.assertIsNone(self.scheduler.snapshot().seconds_to_water)
         state = self.scheduler.tick(30, BASE + timedelta(days=1))
         self.assertEqual(state.seconds_to_water, 10)
+
+    def test_activity_uses_the_merge_window_and_completes_without_a_rest(self):
+        activity = ActivityPolicy(True, timedelta(seconds=10))
+        scheduler = ReminderScheduler(
+            replace(self.breaks, enabled=False), replace(self.water, enabled=False), activity,
+        )
+        self.assertEqual(scheduler.tick(0, BASE).pending, ())
+        self.assertEqual(scheduler.tick(10, BASE + timedelta(seconds=10)).pending, ())
+        state = scheduler.tick(18, BASE + timedelta(seconds=18))
+        self.assertEqual(state.pending, (Kind.ACTIVITY,))
+        self.assertEqual(state.seconds_to_activity, 0)
+        self.assertFalse(scheduler.start_rest(Kind.ACTIVITY))
+        self.assertTrue(scheduler.can_resolve(Kind.ACTIVITY, Action.COMPLETE))
+        scheduler.resolve(Kind.ACTIVITY, Action.COMPLETE)
+        self.assertEqual(scheduler.snapshot().pending, ())
+        self.assertEqual(scheduler.snapshot().seconds_to_activity, 10)
+
+    def test_disabled_activity_stays_idle_and_hides_its_countdown(self):
+        scheduler = ReminderScheduler(
+            replace(self.breaks, enabled=False), replace(self.water, enabled=False),
+            ActivityPolicy(False, timedelta(seconds=10)),
+        )
+        scheduler.tick(0, BASE)
+        state = scheduler.tick(30, BASE + timedelta(seconds=30))
+        self.assertEqual(state.pending, ())
+        self.assertIsNone(state.seconds_to_activity)
+
+    def test_configure_resets_the_activity_countdown(self):
+        self.scheduler.tick(0, BASE)
+        self.scheduler.tick(30, BASE + timedelta(seconds=30))
+        self.scheduler.configure(
+            self.breaks, self.water, ActivityPolicy(True, timedelta(seconds=45)),
+        )
+        self.assertEqual(self.scheduler.snapshot().seconds_to_activity, 45)
 
 
 class HistoryTests(TestCase):

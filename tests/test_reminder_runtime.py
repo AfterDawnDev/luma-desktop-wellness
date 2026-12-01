@@ -64,3 +64,41 @@ class ReminderPopupTests(TestCase):
                 })
             finally:
                 reopened.close()
+
+    def test_activity_prompt_completes_and_counts_for_today(self):
+        self.qt = QApplication.instance() or QApplication(["luma-test", "-platform", "offscreen"])
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = AppPaths(root / "config", root / "local")
+            icon = app_icon()
+            window = MainWindow(icon, lambda: False)
+            tray = TrayIcon(icon, window, window.show_front, self.qt.quit)
+            preferences = ReminderPreferences(
+                break_enabled=False, water_enabled=False, activity_minutes=1,
+            )
+            start = datetime(2026, 11, 30, 12, 30).astimezone()
+            elapsed = 0
+            runtime = ReminderRuntime(
+                paths, preferences, window, tray, clock=lambda: elapsed,
+                calendar=lambda: start + timedelta(seconds=elapsed),
+                sample_attention=lambda: (0, False),
+            )
+            runtime.timer.stop()
+            try:
+                for elapsed in range(2, 70, 2):
+                    runtime.refresh()
+                popup = runtime.popup
+                group, detail, complete = popup.rows[Kind.ACTIVITY]
+                self.assertTrue(popup.isVisible() and group.isVisible())
+                self.assertTrue(detail.text())
+                QTest.mouseClick(complete, Qt.MouseButton.LeftButton)
+                self.assertFalse(group.isVisible())
+                self.assertIn("活动 1 次", window.headline.text())
+            finally:
+                runtime.close()
+                window.deleteLater()
+            reopened = ReminderHistory(paths.database)
+            try:
+                self.assertEqual(reopened.completed(start.date()), {Kind.ACTIVITY: 1})
+            finally:
+                reopened.close()
