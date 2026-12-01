@@ -7,5 +7,10 @@
 - [x] Batch B: Insights page reading today and the last seven days.
 - [x] Batch C1: optional start on login behind a Windows adapter.
 - [x] C2a: brand theme, sidebar and window sizing, Insights table fit.
-- [ ] C2b: restructure the Overview page into labelled rows (scope to confirm).
-- [ ] Headless verification and a local Git checkpoint per batch.
+- [x] C2b: restructured Overview with labelled rows and a colour quick toggle.
+- [ ] Phase 5: isolated-Windows acceptance, packaging and standalone `Luma.exe`.
+
+## Phase 5 open questions
+
+- Which isolated Windows environment to use, and whether a VM is available.
+- Packaging tool choice (PyInstaller or similar) and the install location under `D:\AgentDevRoot`.

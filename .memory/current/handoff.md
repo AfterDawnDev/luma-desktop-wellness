@@ -1,26 +1,24 @@
 # Handoff
 
-Phase 4 Batches A (Activity), B (Insights) and C1 (start on login) are implemented and verified; 54 offscreen tests pass. Remaining: Batch C2, interface refinement.
+Phase 4 is complete: Activity, Insights, start on login and the interface pass are implemented; 57 offscreen tests pass. Phase 5 (isolated-Windows acceptance and packaging) is next.
 
-## Where start-on-login lives
+## Phase 4 map
 
-- `platform/windows_startup.py`: `StartupEntry(registry, command, key, name)` with `supported`, `is_enabled`, `is_current`, `set_enabled`. `WinRegistry` imports `winreg` inside its methods so other platforms still import the module. `startup_command()` returns the packaged path when frozen, otherwise `pythonw.exe -m luma_desktop`.
-- `storage/settings.py`: `Settings.start_on_login` is validated on read and save, defaults to off, and old config files without the key keep working.
-- `core/application.py`: reconciles the entry at startup (rewrites a stale path), reverts both the registry entry and the checkbox when the write is denied or the config cannot be saved, and disables the checkbox on non-Windows platforms.
-- Tests inject `FakeRegistry`; the suite never creates a real Run entry.
+- `reminders/policy.py`: `BreakPolicy`, `HydrationPolicy`, `ActivityPolicy` (50 minutes, enabled by default).
+- `reminders/scheduler.py`: one state machine for four kinds. `Kind.ACTIVITY` has no rest timer; only `LONG_BREAK` and `SHORT_BREAK` start one. Adding a kind needs `Kind`, `_interval`, the `tick` advance, `Snapshot`, `can_resolve` and `configure`.
+- `storage/history.py`: `reminder_events` plus `DailyTotals` and `daily_totals()`. No migration was needed for Activity.
+- `ui/insights_page.py`: today's totals, the agreed completion rate, seven-day table, empty state.
+- `ui/overview_page.py`: five labelled rows and the colour/pause toggles; `ReminderRuntime.refresh()` fills them through `present()`.
+- `platform/windows_startup.py`: per-user Run entry with an injectable registry; `Settings.start_on_login` is the intent.
+- `ui/theme.py`: brand palette applied once by `apply_theme(app)`.
 
-## Interface state
+## Next: Phase 5
 
-`ui/theme.py` holds the palette and one stylesheet, applied by `apply_theme(app)` at startup. The window now opens at 620×520; the sidebar hides its scrollbar; the Insights table uses stretched header sections and 22 px rows so all seven days fit.
-
-Preview without touching the desktop: set `QT_QPA_PLATFORM=offscreen`, load a CJK font with `QFontDatabase.addApplicationFont(r"C:\Windows\Fonts\msyh.ttc")`, then `window.grab().save(path)`. Without the font the render is all tofu boxes.
-
-## Next: Batch C2b
-
-The Overview page is still one `QLabel` filled with `\n\n`-separated text by `ReminderRuntime.refresh()` and `DisplayRuntime`. The requirement asks for the current colour temperature, the next break and water, today's completions and a quick toggle, so the next step is a small structured widget (label rows driven by signals) instead of one text blob. `test_reminder_runtime` asserts on `window.headline.text()`, so that test changes with the widget. Scope it before editing.
+Ask the user which isolated Windows environment to use and where packaging output should go under `D:\AgentDevRoot` before installing any tool. Acceptance covers Windows 10/11, multi-monitor, hot-plug, HDR, sleep/resume, Do Not Disturb, Gamma recovery, reminder collisions and long sessions.
 
 ## Constraints
 
 - Do not exceed 100 lines of code in one change without confirming the scope first.
-- Default to `QT_QPA_PLATFORM=offscreen` and temporary data for tests; never take over the user's desktop.
+- Default to `QT_QPA_PLATFORM=offscreen`, temporary data and fake displays; never take over the user's desktop.
+- Offscreen rendering needs `QFontDatabase.addApplicationFont(r"C:\Windows\Fonts\msyh.ttc")` or the screenshot is all boxes.
 - Read `.memory/project/requirements.md` for delivery scope and `.memory/project/rules.md` for collaboration rules.

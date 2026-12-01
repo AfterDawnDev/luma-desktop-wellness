@@ -1,8 +1,7 @@
 # Verification
 
-- Batch A (`2026-12-01`): 44 offscreen tests, `OK`.
-- Batch B (`2026-12-01`): 48 offscreen tests, `OK`.
-- Batch C1 (`2026-12-01`): 54 offscreen tests, `OK`.
-- C2a (`2026-12-01`): 54 offscreen tests, `OK`, exit code 0. The change is visual only; no test assertions depend on the window size, the sidebar scrollbar or the table sizing.
-- Visual check: rendered `MainWindow` offscreen at 620×520 with a system CJK font loaded and inspected the PNGs in `D:\AgentDevRoot\luma-ui-previews\`. The sidebar scrollbar, the clipped completion-rate column and the four-of-seven visible rows were all confirmed fixed. Offscreen rendering needs `QFontDatabase.addApplicationFont` or the text renders as boxes.
-- Pending: C2b Overview restructure; real Windows display, HDR, hot-plug, native notification and long-session acceptance.
+- Batch A: 44 offscreen tests, `OK`. Batch B: 48, `OK`. Batch C1: 54, `OK`. C2a: 54, `OK`.
+- C2b (`2026-12-01`): 57 offscreen tests, `OK`, exit code 0. Three new tests cover the five Overview rows starting empty and updating through `present`, the colour toggle not echoing its own signal, and the pause control being reachable by the runtime. The existing runtime test now asserts the Overview rows instead of `headline.text()`.
+- Visual check: rendered at 620×520 offscreen with a CJK font loaded; the home page shows five labelled rows plus the two quick toggles. Previews in `D:\AgentDevRoot\luma-ui-previews\`.
+- `python -B -m unittest discover` with `QT_QPA_PLATFORM=offscreen` from the repository root.
+- Not covered: real Windows rendering, native notifications, HDR, hot-plug, and a real start-on-login entry. Phase 5 acceptance is the next gate.

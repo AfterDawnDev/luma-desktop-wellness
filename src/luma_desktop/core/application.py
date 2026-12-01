@@ -113,6 +113,8 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     display = DisplayRuntime(app, display_page, paths, settings.display, show_display_summary)
     tray.color.toggled.connect(display_page.enabled.setChecked)
     display_page.enabled.toggled.connect(tray.color.setChecked)
+    window.overview.color.toggled.connect(display_page.enabled.setChecked)
+    display_page.enabled.toggled.connect(window.overview.set_color)
 
     def save_preferences(updated: Settings) -> bool:
         nonlocal settings
@@ -173,6 +175,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     display_page.save_button.setEnabled(writable)
     display_page.enabled.setEnabled(writable)
     display_page.dim_enabled.setEnabled(writable)
+    window.overview.color.setEnabled(writable)
     tray.color.setEnabled(writable)
     display_page.save_requested.connect(save_display)
 

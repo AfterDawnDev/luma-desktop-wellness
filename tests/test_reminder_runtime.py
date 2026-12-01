@@ -93,7 +93,9 @@ class ReminderPopupTests(TestCase):
                 self.assertTrue(detail.text())
                 QTest.mouseClick(complete, Qt.MouseButton.LeftButton)
                 self.assertFalse(group.isVisible())
-                self.assertIn("活动 1 次", window.headline.text())
+                self.assertIn("活动 1 次", window.overview.value("today"))
+                self.assertEqual(window.overview.value("display"), "色温关闭")
+                self.assertIn("分钟", window.overview.value("activity"))
             finally:
                 runtime.close()
                 window.deleteLater()

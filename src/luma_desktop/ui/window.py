@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 )
 
 from luma_desktop import APP_NAME, PRODUCT_NAME
+from luma_desktop.ui.overview_page import OverviewPage
 
 
 class MainWindow(QWidget):
@@ -49,14 +50,8 @@ class MainWindow(QWidget):
         layout.addLayout(content, stretch=1)
         self.sections.currentRowChanged.connect(self.pages.setCurrentIndex)
 
-        self.overview = QWidget()
-        summary = QVBoxLayout(self.overview)
-        self.headline = QLabel()
-        self.headline.setWordWrap(True)
-        summary.addWidget(self.headline)
-        self.pause = QCheckBox("暂停提醒")
-        summary.addWidget(self.pause)
-        summary.addStretch()
+        self.overview = OverviewPage()
+        self.pause = self.overview.pause
         self.add_section("Overview", self.overview)
 
         self.settings_page = QWidget()

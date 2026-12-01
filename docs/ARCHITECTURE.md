@@ -8,6 +8,8 @@
 
 界面样式集中在 `ui/theme.py`，启动时应用一次，颜色取自产品需求里的品牌色。侧栏不显示滚动条，页面顺序为 Overview、Display、Break、Hydration、Activity、Insights、Settings。
 
+首页 `ui/overview_page.py` 用五行标签展示当前色温、下次休息、下次喝水、下次活动和今日完成，下面放色温快捷开关与暂停开关。运行时每次刷新只更新变化的文字；色温开关与 Display 页、托盘菜单三处状态互相同步，回写时屏蔽信号，避免来回触发。
+
 提醒周期由 `reminders/scheduler.py` 计算。运行时使用一个 Qt 定时器采样键鼠空闲、免打扰和本地时间。调度器比较稳定的经过时间和本地时间，避免休眠、手动改时钟或定时器长期卡顿后补弹一堆提醒。还会监听 Windows 的休眠、唤醒和系统时钟通知。[Windows 电源通知](https://learn.microsoft.com/en-us/windows/win32/power/wm-powerbroadcast)
 
 活动提醒（久坐、起身、拉伸）与休息、喝水共用同一个调度器和同一个提醒窗口，默认间隔 50 分钟，可独立启停，提示文案在起身走动和拉伸之间轮换。它不设工作时段，与休息一样按空闲、免打扰和睡眠暂停，不为它单开循环计时器。

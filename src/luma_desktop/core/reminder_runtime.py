@@ -154,13 +154,13 @@ class ReminderRuntime:
             if state.seconds_to_activity is not None:
                 summary += f"  ·  下次活动 {next_activity}"
         self.tray.next_reminder.setText(summary)
-        text = (f"{self._display_status}\n\n{summary}\n\n"
-                f"今天休息 {rests} 次  ·  喝水 {water}/{self.scheduler.water.daily_goal} 次"
-                f"  ·  活动 {activity} 次")
+        today = (f"休息 {rests} 次  ·  喝水 {water}/{self.scheduler.water.daily_goal} 次"
+                 f"  ·  活动 {activity} 次")
         if self._history_issue:
-            text += f"\n{self._history_issue}"
-        if self.window.headline.text() != text:
-            self.window.headline.setText(text)
+            today += f"\n{self._history_issue}"
+        self.window.overview.present(
+            self._display_status, next_rest, next_water, next_activity, today,
+        )
 
     def close(self) -> None:
         self.timer.stop()
