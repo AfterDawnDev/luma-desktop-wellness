@@ -23,3 +23,21 @@ Reusable warnings about mistakes that are easy to repeat.
 - Avoidance: Keep Memory changes limited to protocol documentation, templates, and agent contracts unless a later ADR explicitly changes scope.
 - Reflection: Scope constraints should be treated as architecture boundaries before adding mechanisms.
 - Source: user task "Deliverables" and "Core Principle"
+
+## 2026-12-01 - Confined Test Runs Fail Inside TemporaryDirectory
+
+- Status: active
+- Pitfall: On this Windows host, Python 3.12 `os.mkdir(path, 0o700)` creates a non-inheriting explicit DACL containing only `OWNER RIGHTS`, `SYSTEM` and `Administrators`. `tempfile.TemporaryDirectory()` and `mkdtemp()` create their root with `0o700`, so a DSH-confined command identity (granted through a dedicated SID ACE on the workspace) cannot create subdirectories or files inside them. `python -m unittest discover` then reports `WinError 5` / `FileNotFoundError` in temp paths: 24 errors and 5 failures while the code is unchanged and green.
+- Impact: A sandboxed run looks like a large regression even though no source file changed. Time is lost debugging Luma instead of the environment.
+- Avoidance: Treat `WinError 5` inside `%TEMP%` or inside a `TemporaryDirectory` as an environment signal, not a code failure. Run the Luma suite with full access, and confirm with `git status` that the tree is clean before believing a failure means broken code.
+- Reflection: Compare a confined run against an unconfined run before reading individual tracebacks; the failing operation must be reproduced in both modes before attributing it to the project.
+- Source: 2026-12-01 session diagnosing `sandbox-local: windows-acl workspace grant failed` and the follow-up temp-directory denials.
+
+## 2026-12-01 - Workspace Write Grant Needs WRITE_OWNER
+
+- Status: active
+- Pitfall: When the DSH sandbox reports `windows-acl workspace grant failed: SetNamedSecurityInfoW failed (Win32 5): grantWrite(<workspace>)`, the workspace directory is missing effective `WRITE_OWNER` for the signed-in user even when `WRITE_DAC` is present and the user owns the directory. Adding a full-control entry for the current user repairs provisioning.
+- Impact: Every shell command, not only writes, fails before it runs, so git, tests and formatters are all unavailable in confined mode.
+- Avoidance: Use the `diagnose-windows-sandbox-acl` skill script once with approval, `-Path` and `-AllowRoot` set to the workspace, `-Out` set to a persistent directory beside it. Do not hand-edit permissions. Recovery records for this repository live in `D:\AgentDevRoot\luma-acl-recovery`.
+- Reflection: The error names the operation (`grantWrite`) but not the missing right; read the inspected ACL rather than the operation name before forming a theory.
+- Source: 2026-12-01 session; repair verified `writeOwner` false to true and confirmed by a confined `git status` and workspace write.
