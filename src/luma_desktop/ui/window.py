@@ -61,7 +61,7 @@ class MainWindow(QWidget):
         overview_scroll.setWidgetResizable(True)
         overview_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         overview_scroll.setWidget(self.overview)
-        self.add_section("Overview", overview_scroll, title="该休息一下了", fill=True)
+        self.add_section("Overview", overview_scroll, title="小主，该休息一下了~", fill=True)
 
         preferences = QVBoxLayout()
         preferences.setSpacing(14)
