@@ -1,11 +1,11 @@
-# Current Plan
+# 当前计划
 
-1. Confirm the Activity rules before coding: default interval, single kind with rotating prompts, and how Activity shares the scheduler, merge window, idle and Do Not Disturb handling.
-2. Batch A — Activity: policy, preferences, scheduler kind, popup labels, settings page, history (no schema change needed), and tests.
-3. Batch B — Insights: seven-day aggregate queries over `reminder_events`, today and last-seven-day counts, completion-rate wording, empty state.
-4. Batch C — start on login and interface refinement in the agreed sidebar order.
-5. Verify headless after each batch and keep a local Git checkpoint.
+1. 与用户确认第五阶段的验收环境（本机或虚拟机）与是否允许真实修改显示设置。
+2. 在隔离环境里验证 Windows 10/11、多显示器、热插拔、HDR、睡眠唤醒、免打扰、Gamma 恢复、提醒冲突与长时间驻留。
+3. 确认打包工具与安装位置后制作独立 `Luma.exe` 与安装包，在未安装 Python 的机器上验收。
+4. 补齐交付清单：依赖声明、安装教程、打包脚本、第三方许可清单、图标与品牌资源。
+5. 界面可选打磨（滑块步进、一键回 6500 K、弹窗位置、深色主题）等用户明确后再排期。
 
-## Change-size rule
+## 变更规模规则
 
-Batch A is expected to exceed 100 lines including tests, so it needs explicit approval before editing. Batch B and C are presented the same way.
+单次改动超过 100 行代码，先说明范围并等用户确认；架构、数据、安全、成本、兼容性等有意义的取舍，先说明选项再动手。

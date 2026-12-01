@@ -1,16 +1,12 @@
-# Current Todo
+# 当前待办
 
-- [x] Read the handoff entry, product requirements, rules and reminder implementation.
-- [x] Archive the handoff-prep snapshot and check the baseline (`510e61a`).
-- [x] Confirm Activity defaults and the completion-rate definition with the user.
-- [x] Batch A: Activity reminder integrated into the shared scheduler and popup.
-- [x] Batch B: Insights page reading today and the last seven days.
-- [x] Batch C1: optional start on login behind a Windows adapter.
-- [x] C2a: brand theme, sidebar and window sizing, Insights table fit.
-- [x] C2b: restructured Overview with labelled rows and a colour quick toggle.
-- [ ] Phase 5: isolated-Windows acceptance, packaging and standalone `Luma.exe`.
-
-## Phase 5 open questions
-
-- Which isolated Windows environment to use, and whether a VM is available.
-- Packaging tool choice (PyInstaller or similar) and the install location under `D:\AgentDevRoot`.
+- [x] 第四阶段：活动提醒（`b6b9f50`）。
+- [x] 第四阶段：Insights 今日与近七天（`b8aac3e`）。
+- [x] 第四阶段：可选开机启动（`5dbf8ca`）。
+- [x] 界面重做：主题、页面壳、卡片、首页五行、七行表格（`ad0d6c8`、`6d9f2b2`、`4927862`）。
+- [x] Display 页滑块 + 实时预览 + 保存/取消（`3b9aeba`）。
+- [x] 66 项无窗口测试通过，工作区干净。
+- [ ] 第五阶段：确认隔离验收环境，完成实机验收。
+- [ ] 第五阶段：制作 `Luma.exe` 与安装包，并在无 Python 的机器上验收。
+- [ ] 补齐交付清单（安装教程、打包脚本、许可清单、品牌资源）。
+- [ ] 界面可选打磨，等用户明确优先级。

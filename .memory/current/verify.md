@@ -1,7 +1,8 @@
-# Verification
+# 当前验证
 
-- Batch A: 44 offscreen tests, `OK`. Batch B: 48. Batch C1: 54. Interface rework: 57.
-- Display sliders (`2026-12-02`): 66 offscreen tests, `OK`, exit code 0. Nine new tests cover slider loading without marking the page dirty, dirty tracking and the `changed` signal, label formatting, load resetting an edit, invalid coordinates, the read-only state, and three runtime flows: preview applying `warmer()` immediately and checking the toggle, cancel restoring the original ramp and unchecking, and commit moving the baseline while keeping the preview.
-- Visual review: rendered the Display page and its dirty state offscreen; sliders, value labels and the enabled Save/Cancel pair confirmed.
-- `python -B -m unittest discover` with `QT_QPA_PLATFORM=offscreen` from the repository root.
-- Not covered: a real monitor reacting to preview, HDR, hot-plug, native notifications, and a real start-on-login entry. Phase 5 acceptance is the next gate.
+- 测试基线：66 项无窗口测试通过，命令 `python -B -m unittest discover`，环境 `QT_QPA_PLATFORM=offscreen`、`PYTHONPATH=src`。
+- 各批次测试数量：活动 44 → Insights 48 → 开机启动 54 → 界面重做 57 → 显示滑块 66。
+- 覆盖重点：四类提醒的调度与合并、完成率分母、七天聚合、注册表适配器（假实现，不写真实启动项）、滑块脏状态、预览应用、取消回滚、保存基线。
+- 界面：每页与弹窗都用离屏渲染截图人工确认，预览图在 `D:\AgentDevRoot\luma-ui-previews\`。
+- 真机观察：用户已实际启用过色温并确认有效；`2026-12-02 00:10:24` 正常退出，无 `display-session.json` 残留，说明退出时恢复成功。
+- 未覆盖（留给第五阶段）：真实多显示器、HDR、热插拔、睡眠唤醒、原生通知、长时间驻留、真实开机启动项、打包后的独立运行。
