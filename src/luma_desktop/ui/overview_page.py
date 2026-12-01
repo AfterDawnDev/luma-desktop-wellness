@@ -1,6 +1,9 @@
 """The home page: current colour temperature, next prompts and today's totals."""
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QGridLayout, QLabel, QVBoxLayout, QWidget
+
+from luma_desktop.ui.page import card
 
 ROWS = (
     ("display", "当前色温"),
@@ -18,25 +21,30 @@ class OverviewPage(QWidget):
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(10)
+        layout.setSpacing(14)
         grid = QGridLayout()
-        grid.setHorizontalSpacing(16)
-        grid.setVerticalSpacing(10)
+        grid.setHorizontalSpacing(28)
+        grid.setVerticalSpacing(16)
         self._values = {}
         for row, (key, title) in enumerate(ROWS):
             caption = QLabel(title)
             caption.setProperty("muted", True)
             value = QLabel("—")
+            value.setProperty("role", "value")
             value.setWordWrap(True)
-            grid.addWidget(caption, row, 0)
+            grid.addWidget(caption, row, 0, Qt.AlignmentFlag.AlignTop)
             grid.addWidget(value, row, 1)
             self._values[key] = value
         grid.setColumnStretch(1, 1)
-        layout.addLayout(grid)
+        layout.addWidget(card(grid))
+
+        toggles = QVBoxLayout()
+        toggles.setSpacing(12)
         self.color = QCheckBox("本次运行启用色温")
-        layout.addWidget(self.color)
+        toggles.addWidget(self.color)
         self.pause = QCheckBox("暂停提醒")
-        layout.addWidget(self.pause)
+        toggles.addWidget(self.pause)
+        layout.addWidget(card(toggles))
         layout.addStretch()
 
     def present(self, display: str, rest: str, water: str, activity: str, today: str) -> None:

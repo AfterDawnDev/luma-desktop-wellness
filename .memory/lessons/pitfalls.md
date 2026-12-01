@@ -50,3 +50,12 @@ Reusable warnings about mistakes that are easy to repeat.
 - Avoidance: Edit repository text with the file tools. When a shell round trip is unavoidable, pass `-Encoding utf8` on both read and write and re-read the file to confirm. Keep the no-BOM rule in mind.
 - Reflection: Treat the editor as the safe path and the shell as the risky path for every non-ASCII file.
 - Source: 2026-12-01 offline screenshot helper rewrite during the Phase 4 interface work.
+
+## 2026-12-01 - Qt Layout Slack Hides In Size Policies
+
+- Status: active
+- Pitfall: In Qt, an item whose vertical size policy is `Preferred` can absorb the leftover height of a `QVBoxLayout`, so a `QLabel` heading grows to hundreds of pixels and pushes everything apart. Giving the same layout's only child a `Maximum` policy is worse: a `QLayout` derives its maximum size from its children, so the enclosing layout cannot grow it, and the slack gets distributed as gaps between items instead.
+- Impact: Pages look randomly centered or vertically scattered even though every widget's `sizeHint` is correct. Geometry dumps show correct sizes at wrong positions.
+- Avoidance: Put the heading block in its own widget, add content with `alignment=Qt.AlignmentFlag.AlignTop`, and let a trailing `addStretch()` absorb the slack. Give pages that must fill height a `fill=True` flag instead of relying on size policies.
+- Reflection: When sizes are right but positions are wrong, print `item.geometry()` for every layout item instead of adjusting paddings by guesswork.
+- Source: 2026-12-01 interface rework; fixed in `ui/page.py` and `MainWindow.add_section`.

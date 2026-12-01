@@ -10,7 +10,10 @@ Phase 4 is complete: Activity, Insights, start on login and the interface pass a
 - `ui/insights_page.py`: today's totals, the agreed completion rate, seven-day table, empty state.
 - `ui/overview_page.py`: five labelled rows and the colour/pause toggles; `ReminderRuntime.refresh()` fills them through `present()`.
 - `platform/windows_startup.py`: per-user Run entry with an injectable registry; `Settings.start_on_login` is the intent.
-- `ui/theme.py`: brand palette applied once by `apply_theme(app)`.
+- `ui/theme.py`: brand palette applied once by `apply_theme(app)`; checkbox ticks come from `ui/assets/check.svg` (absolute path in the stylesheet, shipped via `package-data`).
+- `ui/page.py`: `Page` shell (heading, description, body) and `card()` (white surface, optional `max_width`). `MainWindow.add_section(name, page, description, fill=...)` wraps pages; `fill=True` only for Display and Insights.
+
+Layout rules that matter: the heading block lives in its own `Maximum`-policy widget, content is added with `AlignTop`, and a trailing `addStretch()` absorbs slack. Never give a card a `Maximum` vertical policy — a layout derives its maximum from its children and the slack turns into gaps between items.
 
 ## Next: Phase 5
 

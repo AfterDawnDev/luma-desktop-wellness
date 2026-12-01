@@ -94,17 +94,17 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
             window.status.setText("无法写入开机启动项，请检查系统权限。")
     window.set_start_on_login(settings.start_on_login and startup.supported)
     controls = ReminderSettings(settings.reminders)
-    window.add_section("Break", controls.break_page)
-    window.add_section("Hydration", controls.water_page)
-    window.add_section("Activity", controls.activity_page)
+    window.add_section("Break", controls.break_page, "工作与休息的节奏")
+    window.add_section("Hydration", controls.water_page, "喝水提醒与提醒时段")
+    window.add_section("Activity", controls.activity_page, "久坐、起身与拉伸提示")
     reminders = ReminderRuntime(paths, settings.reminders, window, tray)
     insights = InsightsPage(
         reminders.weekly_totals, lambda: reminders.scheduler.water.daily_goal,
     )
-    window.add_section("Insights", insights)
+    window.add_section("Insights", insights, "今天与最近七天的完成情况", fill=True)
     reminders.history_changed = insights.refresh
     display_page = DisplayPage(settings.display)
-    window.add_section("Display", display_page, index=1)
+    window.add_section("Display", display_page, "色温与软件调暗", index=1, fill=True)
 
     def show_display_summary(summary: str) -> None:
         tray.color.setChecked(display_page.enabled.isChecked())

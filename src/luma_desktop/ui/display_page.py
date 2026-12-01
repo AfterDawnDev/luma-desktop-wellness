@@ -2,24 +2,42 @@
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QFormLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QSpinBox, QWidget,
+    QCheckBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
+    QSpinBox, QVBoxLayout, QWidget,
 )
 
 from luma_desktop.storage.preferences import DisplayPreferences
+from luma_desktop.ui.page import card
 
 
-class DisplayPage(QScrollArea):
+class DisplayPage(QWidget):
     save_requested = Signal()
     restore_requested = Signal()
     inspect_requested = Signal()
 
     def __init__(self, preferences: DisplayPreferences) -> None:
         super().__init__()
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(12)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         panel = QWidget()
-        form = QFormLayout(panel)
+        content = QVBoxLayout(panel)
+        content.setContentsMargins(0, 0, 0, 0)
+        content.setSpacing(12)
+
+        fields = QWidget()
+        form = QFormLayout(fields)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setHorizontalSpacing(20)
+        form.setVerticalSpacing(8)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
-        self.setWidget(panel)
-        self.setWidgetResizable(True)
         self.enabled = QCheckBox("本次运行启用色温")
         self.enabled.setToolTip("开启前，请先关闭 Windows 夜间模式和其他调色软件。")
         form.addRow(self.enabled)
@@ -35,19 +53,31 @@ class DisplayPage(QScrollArea):
         self.dim_enabled.setToolTip("降低画面视觉亮度，显示器背光保持原值。")
         form.addRow(self.dim_enabled)
         self._dim = self._number(form, "软件调暗", 0, 60, preferences.dim_percent, "%")
+        content.addWidget(card(fields, max_width=560))
+        content.addStretch()
+        scroll.setWidget(panel)
+        outer.addWidget(scroll, stretch=1)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(10)
         self.save_button = QPushButton("保存显示设置")
+        self.save_button.setProperty("role", "primary")
         self.save_button.clicked.connect(self.save_requested.emit)
-        form.addRow(self.save_button)
+        buttons.addWidget(self.save_button)
         inspect = QPushButton("检查显示器支持")
         inspect.clicked.connect(self.inspect_requested.emit)
-        form.addRow(inspect)
-        restore = QPushButton("尝试恢复 Luma 的色温改动")
+        buttons.addWidget(inspect)
+        restore = QPushButton("尝试恢复色温改动")
         restore.clicked.connect(self.restore_requested.emit)
-        form.addRow(restore)
+        buttons.addWidget(restore)
+        buttons.addStretch()
+        outer.addLayout(buttons)
+
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setProperty("role", "caption")
         self.status.setWordWrap(True)
-        form.addRow(self.status)
+        outer.addWidget(self.status)
 
     @staticmethod
     def _number(form, label, minimum, maximum, value, suffix) -> QSpinBox:
@@ -55,6 +85,7 @@ class DisplayPage(QScrollArea):
         field.setRange(minimum, maximum)
         field.setValue(value)
         field.setSuffix(suffix)
+        field.setMinimumWidth(132)
         form.addRow(label, field)
         return field
 
@@ -62,6 +93,7 @@ class DisplayPage(QScrollArea):
     def _coordinate(form, label: str, value: float | None) -> QLineEdit:
         field = QLineEdit("" if value is None else str(value))
         field.setMaxLength(24)
+        field.setMinimumWidth(132)
         form.addRow(label, field)
         return field
 

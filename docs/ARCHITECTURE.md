@@ -6,7 +6,9 @@
 
 开机启动由 `platform/windows_startup.py` 处理，读写当前用户的 `Run` 项，不需要管理员权限。配置里的开关是用户意图，启动时按它校正一次：源码运行时写 `pythonw` 加模块参数，打包后写可执行文件路径；路径变化会重写，关闭则删除条目。注册表访问可注入，测试用内存实现而不是真实启动项。
 
-界面样式集中在 `ui/theme.py`，启动时应用一次，颜色取自产品需求里的品牌色。侧栏不显示滚动条，页面顺序为 Overview、Display、Break、Hydration、Activity、Insights、Settings。
+界面样式集中在 `ui/theme.py`，启动时应用一次，颜色取自产品需求里的品牌色。勾选框的对勾来自 `ui/assets/check.svg`，通过 `package-data` 随包分发。
+
+`ui/page.py` 提供统一的页面外壳：标题、一句说明和内容区，以及白底圆角卡片容器。窗口默认 900×640，最小 780×560；顶部是图标与产品名，左侧侧栏不显示滚动条，页面顺序为 Overview、Display、Break、Hydration、Activity、Insights、Settings，底部左侧显示状态、右侧是退出按钮。内容较短的页面用卡片左对齐并留白，需要铺满的页面（Display、Insights）显式传 `fill=True`。
 
 首页 `ui/overview_page.py` 用五行标签展示当前色温、下次休息、下次喝水、下次活动和今日完成，下面放色温快捷开关与暂停开关。运行时每次刷新只更新变化的文字；色温开关与 Display 页、托盘菜单三处状态互相同步，回写时屏蔽信号，避免来回触发。
 

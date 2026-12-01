@@ -2,11 +2,13 @@
 
 from dataclasses import replace
 
-from PySide6.QtCore import QTime, Signal
-from PySide6.QtWidgets import QCheckBox, QFormLayout, QPushButton, QSpinBox, QTimeEdit, QWidget
+from PySide6.QtCore import QTime, Qt, Signal
+from PySide6.QtWidgets import (
+    QCheckBox, QFormLayout, QHBoxLayout, QPushButton, QSpinBox, QTimeEdit, QVBoxLayout, QWidget,
+)
 
 from luma_desktop.storage.preferences import ReminderPreferences
-
+from luma_desktop.ui.page import card
 
 NUMBER_FIELDS = {
     "break": (
@@ -50,7 +52,16 @@ class _PreferencePage(QWidget):
 
     def __init__(self, kind: str) -> None:
         super().__init__()
-        form = QFormLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(14)
+        panel = QWidget()
+        form = QFormLayout(panel)
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setHorizontalSpacing(20)
+        form.setVerticalSpacing(12)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
         self._fields = {}
         self._enabled_key = f"{kind}_enabled"
         self._enabled = QCheckBox("启用提醒")
@@ -59,17 +70,25 @@ class _PreferencePage(QWidget):
             field = QSpinBox()
             field.setRange(1, maximum)
             field.setSuffix(suffix)
+            field.setMinimumWidth(132)
             form.addRow(label, field)
             self._fields[key] = field
         self._times = {}
         for key, label in TIME_FIELDS.get(kind, ()):
             field = QTimeEdit()
             field.setDisplayFormat("HH:mm")
+            field.setMinimumWidth(132)
             form.addRow(label, field)
             self._times[key] = field
-        save = QPushButton("保存提醒设置")
+        outer.addWidget(card(panel, max_width=560))
+        buttons = QHBoxLayout()
+        save = QPushButton("保存设置")
+        save.setProperty("role", "primary")
         save.clicked.connect(self.save_requested.emit)
-        form.addRow(save)
+        buttons.addWidget(save)
+        buttons.addStretch()
+        outer.addLayout(buttons)
+        outer.addStretch()
 
     def load(self, values: ReminderPreferences) -> None:
         self._enabled.setChecked(getattr(values, self._enabled_key))

@@ -13,3 +13,6 @@ dependencies = ["PySide6-Essentials==6.10.2"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+luma_desktop = ["ui/assets/*.svg"]

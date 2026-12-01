@@ -1,76 +1,135 @@
-"""Brand palette and the one stylesheet applied at startup."""
+"""Brand tokens and the one stylesheet applied at startup."""
+
+from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
 PRIMARY = "#5489C8"
+PRIMARY_DARK = "#3F73B0"
 SURFACE = "#EAF1FC"
 PAGE = "#F7F8FA"
+CARD = "#FFFFFF"
 TEXT = "#252A31"
 MUTED = "#858D98"
-BORDER = "#E3E7ED"
+BORDER = "#E4E8EE"
+FIELD_BORDER = "#CBD4E0"
+
+CHECK_ICON = (Path(__file__).parent / "assets" / "check.svg").as_posix()
 
 STYLESHEET = f"""
 QWidget {{
-    background: {PAGE};
     color: {TEXT};
+    font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
     font-size: 13px;
+    background: transparent;
 }}
-QLabel {{ background: transparent; }}
+#mainWindow, QDialog {{ background: {PAGE}; }}
+
+QLabel[role="heading"] {{ font-size: 21px; font-weight: bold; }}
+QLabel[role="caption"] {{ color: {MUTED}; font-size: 12px; }}
+QLabel[role="value"] {{ font-size: 14px; }}
 QLabel[muted="true"] {{ color: {MUTED}; }}
+QLabel[role="section"] {{ color: {MUTED}; font-size: 12px; }}
+
+QFrame[role="card"] {{
+    background: {CARD};
+    border: 1px solid {BORDER};
+    border-radius: 12px;
+}}
+
 QListWidget {{
     background: transparent;
     border: none;
     outline: none;
 }}
 QListWidget::item {{
-    padding: 8px 10px;
+    color: {MUTED};
+    padding: 9px 12px;
+    margin: 2px 0;
     border-radius: 8px;
-    color: {TEXT};
 }}
+QListWidget::item:hover {{ color: {TEXT}; }}
 QListWidget::item:selected {{
     background: {SURFACE};
     color: {PRIMARY};
+    font-weight: bold;
 }}
+
 QPushButton {{
-    background: #FFFFFF;
+    background: {CARD};
     border: 1px solid {BORDER};
     border-radius: 8px;
-    padding: 6px 14px;
+    padding: 7px 16px;
+    color: {TEXT};
 }}
-QPushButton:hover {{ border-color: {PRIMARY}; }}
+QPushButton:hover {{ border-color: {PRIMARY}; color: {PRIMARY}; }}
 QPushButton:pressed {{ background: {SURFACE}; }}
-QPushButton:disabled {{ color: {MUTED}; }}
-QGroupBox {{
-    background: #FFFFFF;
-    border: 1px solid {BORDER};
-    border-radius: 10px;
-    margin-top: 12px;
-    padding: 10px;
+QPushButton:disabled {{ color: {MUTED}; border-color: {BORDER}; }}
+QPushButton[role="primary"] {{
+    background: {PRIMARY};
+    border: 1px solid {PRIMARY};
+    color: #FFFFFF;
+    font-weight: bold;
 }}
-QGroupBox::title {{
-    subcontrol-origin: margin;
-    left: 10px;
-    padding: 0 4px;
-    color: {MUTED};
+QPushButton[role="primary"]:hover {{ background: {PRIMARY_DARK}; border-color: {PRIMARY_DARK}; }}
+QPushButton[role="primary"]:disabled {{ background: {SURFACE}; border-color: {SURFACE}; color: {MUTED}; }}
+QPushButton[role="ghost"] {{ background: transparent; border: none; color: {MUTED}; }}
+QPushButton[role="ghost"]:hover {{ color: {PRIMARY}; }}
+
+QCheckBox {{ background: transparent; spacing: 8px; }}
+QCheckBox::indicator {{
+    width: 16px;
+    height: 16px;
+    border: 1px solid {FIELD_BORDER};
+    border-radius: 4px;
+    background: {CARD};
 }}
+QCheckBox::indicator:hover {{ border-color: {PRIMARY}; }}
+QCheckBox::indicator:checked {{
+    background: {PRIMARY};
+    border-color: {PRIMARY};
+    image: url("{CHECK_ICON}");
+}}
+QCheckBox::indicator:disabled {{ border-color: {BORDER}; background: {PAGE}; }}
+
+QSpinBox, QLineEdit, QTimeEdit {{
+    background: {CARD};
+    border: 1px solid {FIELD_BORDER};
+    border-radius: 8px;
+    padding: 6px 10px;
+    selection-background-color: {PRIMARY};
+}}
+QSpinBox:focus, QLineEdit:focus, QTimeEdit:focus {{ border-color: {PRIMARY}; }}
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{ width: 0; border: none; }}
+QAbstractSpinBox::up-arrow, QAbstractSpinBox::down-arrow {{ width: 0; height: 0; image: none; }}
+
 QTableWidget {{
-    background: #FFFFFF;
-    border: 1px solid {BORDER};
-    border-radius: 10px;
-    gridline-color: {BORDER};
+    background: transparent;
+    border: none;
+    gridline-color: transparent;
+    selection-background-color: {SURFACE};
+    selection-color: {TEXT};
 }}
+QTableWidget::item {{ padding: 6px 8px; }}
 QHeaderView::section {{
-    background: {SURFACE};
+    background: transparent;
     color: {MUTED};
     border: none;
-    padding: 6px;
+    border-bottom: 1px solid {BORDER};
+    padding: 8px 6px;
+    font-size: 12px;
 }}
-QSpinBox, QLineEdit, QTimeEdit {{
-    background: #FFFFFF;
-    border: 1px solid {BORDER};
-    border-radius: 6px;
-    padding: 4px 6px;
-}}
+QTableCornerButton::section {{ background: transparent; border: none; }}
+
+QScrollArea {{ background: transparent; border: none; }}
+QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}
+QScrollBar::handle:vertical {{ background: {FIELD_BORDER}; border-radius: 4px; min-height: 32px; }}
+QScrollBar::handle:vertical:hover {{ background: {MUTED}; }}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
+QScrollBar:horizontal {{ background: transparent; height: 8px; }}
+QScrollBar::handle:horizontal {{ background: {FIELD_BORDER}; border-radius: 4px; min-width: 32px; }}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
 """
 
 
