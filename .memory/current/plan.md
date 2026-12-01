@@ -1,7 +1,5 @@
 # Current Plan
 
-1. Archive the Phase 2 snapshot and verify the Windows display API constraints.
-2. Introduce the reminder rules for default intervals and local work hours.
-3. Connect the shared scheduler, reminder UI and SQLite event history.
-4. Implement the opt-in display service, capability checks, rollback and an independent software dimmer.
-5. Run automated tests with fake time and displays, then commit verified work to local Git.
+1. Preserve the completed Phase 3 snapshot and the existing environment notes.
+2. Record durable product requirements, execution constraints and remaining acceptance work.
+3. Validate the handoff and save a local documentation checkpoint.

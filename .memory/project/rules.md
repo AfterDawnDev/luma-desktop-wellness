@@ -68,3 +68,12 @@ Long-term development rules that future agents should follow.
 - Source: user feedback during the Phase 2 verification.
 - Rule: Use headless checks with temporary settings by default. Ask before opening or controlling the user's live desktop. Use a separate desktop or VM for native visual checks if one is available and authorized.
 - Reuse: Apply to testing windows, trays, reminders, display effects, and installer flows.
+
+## 2026-12-01 - Luma Collaboration
+
+- Status: active
+- Source: current user collaboration instructions.
+- Rule: Explain technical terms in plain Chinese and report progress after each main stage. Before any change exceeding 100 lines of code, summarize its scope and ask for confirmation. For meaningful architecture, data, security, cost, compatibility, maintenance or irreversible choices, explain the options and ask first.
+- Rule: Use existing dependencies. Ask before adding dependencies, frameworks or tools and confirm the install destination under `D:\AgentDevRoot`. Keep text in UTF-8 without BOM.
+- Rule: Audit existing UI before modifying it. Preserve the information architecture and reuse current components, then check behavior and significant layouts in an approved environment. Keep local Git checkpoints for verified work.
+- Reuse: Apply to continued development in any coding agent. The user prefers clickable options when available.
