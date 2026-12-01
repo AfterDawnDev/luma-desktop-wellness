@@ -26,6 +26,7 @@ class DisplayRuntime:
                  backend: GammaBackend | None = None) -> None:
         self.page = page
         self.preferences = preferences
+        self.saved = preferences
         self.publish_summary = publish_summary
         selected = backend or (WindowsGammaBackend() if app.platformName() == "windows"
                                else _UnavailableDisplay())
@@ -38,6 +39,8 @@ class DisplayRuntime:
         self._restore_requested = False
         self._restore_explicit = False
         self._inspect_requested = False
+        self._preview_restore: tuple[bool, bool] | None = None
+        self._instant = False
         self._kelvin = 6500
         self._next_tick = 0.0
         self._no_sun = False
@@ -54,10 +57,50 @@ class DisplayRuntime:
             start_message = "上次的显示设置可能仍待恢复。请先尝试恢复。"
         self._publish(start_message, "色温关闭")
 
-    def configure(self, preferences) -> None:
+    def preview(self, preferences) -> None:
+        """Applies values live without persisting them."""
+        if self._preview_restore is None:
+            self._preview_restore = (self._running, self.page.dim_enabled.isChecked())
         self.preferences = preferences
+        self._instant = True
+        if not self._running:
+            self._running = True
+            self._set_checked(self.page.enabled, True)
+        if preferences.dim_percent and not self.page.dim_enabled.isChecked():
+            self._set_checked(self.page.dim_enabled, True)
         self._set_dim(self.page.dim_enabled.isChecked())
         self._next_tick = 0.0
+        self.timer.start()
+        self._advance()
+
+    def commit(self, preferences) -> None:
+        """Keeps the current values and makes them the saved baseline."""
+        self.saved = preferences
+        self.preferences = preferences
+        self._preview_restore = None
+        self._instant = True
+        self._set_dim(self.page.dim_enabled.isChecked())
+        self._next_tick = 0.0
+        self.timer.start()
+        self._advance()
+
+    def cancel_preview(self) -> None:
+        """Drops the preview and returns to the saved baseline."""
+        restore = self._preview_restore
+        self._preview_restore = None
+        self.preferences = self.saved
+        self._instant = True
+        if restore is not None:
+            color_was_running, dim_was_enabled = restore
+            if not color_was_running:
+                self._running = False
+                self._set_checked(self.page.enabled, False)
+                self._restore_requested = True
+            if not dim_was_enabled:
+                self._set_checked(self.page.dim_enabled, False)
+        self._set_dim(self.page.dim_enabled.isChecked())
+        self._next_tick = 0.0
+        self.timer.start()
         self._advance()
 
     def _toggle(self, enabled: bool) -> None:
@@ -83,10 +126,14 @@ class DisplayRuntime:
         self.timer.start()
         self._advance()
 
+    @staticmethod
+    def _set_checked(widget, checked: bool) -> None:
+        previous = widget.blockSignals(True)
+        widget.setChecked(checked)
+        widget.blockSignals(previous)
+
     def _uncheck_color(self) -> None:
-        previous = self.page.enabled.blockSignals(True)
-        self.page.enabled.setChecked(False)
-        self.page.enabled.blockSignals(previous)
+        self._set_checked(self.page.enabled, False)
 
     def _set_dim(self, enabled: bool) -> None:
         self.dimmer.set_level(self.preferences.dim_percent if enabled else 0)
@@ -124,7 +171,11 @@ class DisplayRuntime:
             else:
                 self._no_sun = True
         difference = target - self._kelvin
-        self._kelvin += max(-300, min(300, difference))
+        if self._instant:
+            self._kelvin = target
+            self._instant = False
+        else:
+            self._kelvin += max(-300, min(300, difference))
         self._next_tick = now + (5 if self._kelvin == target else 1)
         self._job = "apply"
         self._future = self._executor.submit(self.gamma.apply, self._kelvin)

@@ -1,9 +1,9 @@
-"""Controls for opt-in color temperature and independent software dimming."""
+"""Controls for opt-in colour temperature and independent software dimming."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
-    QSpinBox, QVBoxLayout, QWidget,
+    QSlider, QVBoxLayout, QWidget,
 )
 
 from luma_desktop.storage.preferences import DisplayPreferences
@@ -11,12 +11,20 @@ from luma_desktop.ui.page import card
 
 
 class DisplayPage(QWidget):
+    """Edits preview live; only Save persists and only Cancel reverts."""
+
     save_requested = Signal()
+    cancel_requested = Signal()
     restore_requested = Signal()
     inspect_requested = Signal()
+    changed = Signal()
 
     def __init__(self, preferences: DisplayPreferences) -> None:
         super().__init__()
+        self._loading = False
+        self._editable = True
+        self._dirty = False
+        self._labels: dict[QSlider, tuple[QLabel, str]] = {}
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(12)
@@ -34,36 +42,38 @@ class DisplayPage(QWidget):
         form = QFormLayout(fields)
         form.setContentsMargins(0, 0, 0, 0)
         form.setHorizontalSpacing(20)
-        form.setVerticalSpacing(8)
+        form.setVerticalSpacing(10)
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.enabled = QCheckBox("本次运行启用色温")
-        self.enabled.setToolTip("开启前，请先关闭 Windows 夜间模式和其他调色软件。")
+        self.enabled.setToolTip("勾选后立即生效；取消勾选会恢复原始色彩曲线。")
         form.addRow(self.enabled)
         self.automatic = QCheckBox("按本地日出日落调节")
-        self.automatic.setChecked(preferences.automatic)
         form.addRow(self.automatic)
-        self._kelvin = self._number(form, "手动色温", 2500, 6500, preferences.manual_kelvin, " K")
-        self._minimum = self._number(form, "最暖限制", 2500, 6500, preferences.min_kelvin, " K")
-        self._maximum = self._number(form, "最冷限制", 2500, 6500, preferences.max_kelvin, " K")
+        self._kelvin = self._slider(form, "手动色温", 2500, 6500, 50, " K")
+        self._minimum = self._slider(form, "最暖限制", 2500, 6500, 50, " K")
+        self._maximum = self._slider(form, "最冷限制", 2500, 6500, 50, " K")
         self._latitude = self._coordinate(form, "纬度（北纬为正）", preferences.latitude)
         self._longitude = self._coordinate(form, "经度（东经为正）", preferences.longitude)
         self.dim_enabled = QCheckBox("本次运行启用软件调暗")
         self.dim_enabled.setToolTip("降低画面视觉亮度，显示器背光保持原值。")
         form.addRow(self.dim_enabled)
-        self._dim = self._number(form, "软件调暗", 0, 60, preferences.dim_percent, "%")
-        content.addWidget(card(fields, max_width=560))
+        self._dim = self._slider(form, "软件调暗", 0, 60, 1, "%")
+        content.addWidget(card(fields, max_width=620))
         content.addStretch()
         scroll.setWidget(panel)
         outer.addWidget(scroll, stretch=1)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(10)
-        self.save_button = QPushButton("保存显示设置")
+        self.save_button = QPushButton("保存显示")
         self.save_button.setProperty("role", "primary")
         self.save_button.clicked.connect(self.save_requested.emit)
         buttons.addWidget(self.save_button)
+        self.cancel_button = QPushButton("取消")
+        self.cancel_button.clicked.connect(self.cancel_requested.emit)
+        buttons.addWidget(self.cancel_button)
         inspect = QPushButton("检查显示器支持")
         inspect.clicked.connect(self.inspect_requested.emit)
         buttons.addWidget(inspect)
@@ -79,15 +89,32 @@ class DisplayPage(QWidget):
         self.status.setWordWrap(True)
         outer.addWidget(self.status)
 
-    @staticmethod
-    def _number(form, label, minimum, maximum, value, suffix) -> QSpinBox:
-        field = QSpinBox()
-        field.setRange(minimum, maximum)
-        field.setValue(value)
-        field.setSuffix(suffix)
-        field.setMinimumWidth(132)
-        form.addRow(label, field)
-        return field
+        self.automatic.toggled.connect(self._mark_changed)
+        self._latitude.textChanged.connect(self._mark_changed)
+        self._longitude.textChanged.connect(self._mark_changed)
+        self.load(preferences)
+
+    def _slider(self, form, label, minimum, maximum, step, suffix) -> QSlider:
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(minimum, maximum)
+        slider.setSingleStep(step)
+        slider.setPageStep(step * 5)
+        slider.setMinimumWidth(260)
+        value = QLabel()
+        value.setMinimumWidth(66)
+        value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        value.setProperty("role", "value")
+        layout.addWidget(slider, stretch=1)
+        layout.addWidget(value)
+        form.addRow(label, row)
+        self._labels[slider] = (value, suffix)
+        slider.valueChanged.connect(self._sync_labels)
+        slider.valueChanged.connect(self._mark_changed)
+        return slider
 
     @staticmethod
     def _coordinate(form, label: str, value: float | None) -> QLineEdit:
@@ -96,6 +123,42 @@ class DisplayPage(QWidget):
         field.setMinimumWidth(132)
         form.addRow(label, field)
         return field
+
+    def _sync_labels(self) -> None:
+        for slider, (label, suffix) in self._labels.items():
+            label.setText(f"{slider.value()}{suffix}")
+
+    def _mark_changed(self) -> None:
+        if self._loading:
+            return
+        self.set_dirty(True)
+        self.changed.emit()
+
+    def set_dirty(self, dirty: bool) -> None:
+        self._dirty = dirty
+        self.save_button.setEnabled(dirty and self._editable)
+        self.cancel_button.setEnabled(dirty and self._editable)
+
+    def set_editable(self, editable: bool) -> None:
+        self._editable = editable
+        self.set_dirty(self._dirty)
+
+    def load(self, preferences: DisplayPreferences) -> None:
+        self._loading = True
+        try:
+            self.automatic.setChecked(preferences.automatic)
+            self._kelvin.setValue(preferences.manual_kelvin)
+            self._minimum.setValue(preferences.min_kelvin)
+            self._maximum.setValue(preferences.max_kelvin)
+            self._latitude.setText("" if preferences.latitude is None else str(preferences.latitude))
+            self._longitude.setText(
+                "" if preferences.longitude is None else str(preferences.longitude),
+            )
+            self._dim.setValue(preferences.dim_percent)
+            self._sync_labels()
+        finally:
+            self._loading = False
+        self.set_dirty(False)
 
     def values(self) -> DisplayPreferences:
         lat, lon = self._latitude.text().strip(), self._longitude.text().strip()

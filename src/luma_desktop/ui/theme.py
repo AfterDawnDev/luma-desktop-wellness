@@ -100,6 +100,29 @@ QSpinBox, QLineEdit, QTimeEdit {{
     selection-background-color: {PRIMARY};
 }}
 QSpinBox:focus, QLineEdit:focus, QTimeEdit:focus {{ border-color: {PRIMARY}; }}
+QSlider::groove:horizontal {{
+    height: 4px;
+    background: {BORDER};
+    border-radius: 2px;
+}}
+QSlider::sub-page:horizontal {{
+    background: {PRIMARY};
+    border-radius: 2px;
+}}
+QSlider::handle:horizontal {{
+    background: {CARD};
+    border: 2px solid {PRIMARY};
+    width: 14px;
+    height: 14px;
+    margin: -7px 0;
+    border-radius: 9px;
+}}
+QSlider::handle:horizontal:hover {{ background: {SURFACE}; }}
+QSlider::handle:horizontal:disabled, QSlider::sub-page:horizontal:disabled {{
+    border-color: {FIELD_BORDER};
+    background: {FIELD_BORDER};
+}}
+
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{ width: 0; border: none; }}
 QAbstractSpinBox::up-arrow, QAbstractSpinBox::down-arrow {{ width: 0; height: 0; image: none; }}
 

@@ -2,8 +2,8 @@
 
 - Status: completed
 - Started: 2026-12-01
-- Completed: 2026-12-01
-- Task: Phase 4 (Activity, Insights, start on login, interface pass) plus the interface rework requested after review.
-- Phase 4 result: four reminder kinds share one scheduler and one popup; Insights reads today and seven days from SQLite with the agreed completion-rate denominator; start on login is a user-controlled per-user Run entry; the window uses the brand theme with a structured home page.
-- Interface rework (`2026-12-01`): 900×640 window, compact header without the subtitle, 156 px sidebar, `ui/page.py` page shell with heading and description, card surfaces, custom checkbox ticks, spin buttons removed, pinned Display actions, seven-row Insights table.
-- 57 offscreen tests pass. Phase 5 remains: isolated-Windows acceptance and packaging.
+- Completed: 2026-12-02
+- Task: Display page rebuilt around sliders with live preview, plus explicit save and cancel.
+- Behaviour: kelvin, warm/cool limits and software dimming are horizontal sliders with a live value label; dragging previews immediately even when colour temperature was off (it switches on), `保存显示` writes the config and keeps the picture, `取消` restores the last saved values and turns colour temperature back off if it was off before the preview.
+- Implementation: `ui/display_page.py` owns dirty tracking and the four sliders; `core/display_runtime.py` gained `preview()`, `commit()` and `cancel_preview()` plus the saved-versus-applied split; `core/application.py` wires the three flows.
+- 66 offscreen tests pass. Phase 5 remains: isolated-Windows acceptance and packaging.

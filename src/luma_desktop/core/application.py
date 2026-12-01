@@ -163,6 +163,13 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         page.setEnabled(writable)
         page.save_requested.connect(lambda page=page: save_reminders(page))
 
+    def preview_display() -> None:
+        try:
+            proposed = display_page.values()
+        except ValueError:
+            return
+        display.preview(proposed)
+
     def save_display() -> None:
         try:
             proposed = display_page.values()
@@ -170,14 +177,22 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
             window.status.setText(str(error))
             return
         if save_preferences(replace(settings, display=proposed)):
-            display.configure(proposed)
+            display.commit(proposed)
+            display_page.set_dirty(False)
 
-    display_page.save_button.setEnabled(writable)
+    def cancel_display() -> None:
+        display_page.load(settings.display)
+        display.cancel_preview()
+
+    display_page.set_editable(writable)
     display_page.enabled.setEnabled(writable)
     display_page.dim_enabled.setEnabled(writable)
     window.overview.color.setEnabled(writable)
     tray.color.setEnabled(writable)
     display_page.save_requested.connect(save_display)
+    display_page.cancel_requested.connect(cancel_display)
+    display_page.changed.connect(preview_display)
+    display_page.set_dirty(False)
 
     def reopen() -> None:
         window.show_front()

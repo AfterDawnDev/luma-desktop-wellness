@@ -24,6 +24,8 @@ Insights 从同一张 `reminder_events` 表按 `local_day` 聚合出完成与已
 
 原生 Gamma 控制仅在用户为本次运行开启后工作。Luma 先辨认显示器与色彩状态，把原始曲线及即将写入的曲线保存到 `%LOCALAPPDATA%\Luma\recovery\display-session.json`，再写入并读回核对。设置通过工作线程串行执行。
 
+Display 页采用「实时预览 + 显式保存」的编辑方式：四个数值项都是滑块，拖动即改变画面，不必先保存；`保存显示` 才写入配置，`取消` 回到上次保存的值，如果预览前色温本来是关闭的，取消时一并关闭并恢复原始曲线。运行时区分「已保存的基线」与「当前应用值」，预览只改后者，取消时回滚到基线。
+
 HDR、高级色彩、身份无法核验和镜像显示路径都可能导致 Luma 停用色温。显示温度是调节目标，实际白点受显示器本身影响。Windows 允许系统或其他应用覆盖 Gamma，有些驱动也可能拒绝请求，甚至在没有改变画面时报告成功。[Microsoft Gamma API 说明](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-setdevicegammaramp)
 
 退出或关闭色温时，Luma 尝试恢复仍归它控制的曲线。异常退出后，打开 **Display**，点击「尝试恢复 Luma 的色温改动」。如果显示器已拔掉、切换到 HDR，或当前曲线与记录不符，应用会保留记录并说明原因。软件调暗用可穿透输入的画面遮罩，对显示器背光无改动。

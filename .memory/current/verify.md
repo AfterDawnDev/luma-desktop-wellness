@@ -1,7 +1,7 @@
 # Verification
 
-- Batch A: 44 offscreen tests, `OK`. Batch B: 48, `OK`. Batch C1: 54, `OK`. C2a/C2b: 57, `OK`.
-- Interface rework (`2026-12-01`): 57 offscreen tests, `OK`, exit code 0. No test asserts on the window size or the layout internals, so the rework needed no test changes.
-- Visual review: rendered every page and the reminder popup at 900×640 offscreen with the Microsoft YaHei font loaded; previews in `D:\AgentDevRoot\luma-ui-previews\`. Fixed after review: the settings card stretching to the full page and scattering its checkboxes, the Display action buttons falling below the fold, the Insights table clipping rows, and time-edit spin-button artifacts.
+- Batch A: 44 offscreen tests, `OK`. Batch B: 48. Batch C1: 54. Interface rework: 57.
+- Display sliders (`2026-12-02`): 66 offscreen tests, `OK`, exit code 0. Nine new tests cover slider loading without marking the page dirty, dirty tracking and the `changed` signal, label formatting, load resetting an edit, invalid coordinates, the read-only state, and three runtime flows: preview applying `warmer()` immediately and checking the toggle, cancel restoring the original ramp and unchecking, and commit moving the baseline while keeping the preview.
+- Visual review: rendered the Display page and its dirty state offscreen; sliders, value labels and the enabled Save/Cancel pair confirmed.
 - `python -B -m unittest discover` with `QT_QPA_PLATFORM=offscreen` from the repository root.
-- Not covered: real Windows rendering, native notifications, HDR, hot-plug, and a real start-on-login entry. Phase 5 acceptance is the next gate.
+- Not covered: a real monitor reacting to preview, HDR, hot-plug, native notifications, and a real start-on-login entry. Phase 5 acceptance is the next gate.
