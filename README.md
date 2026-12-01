@@ -4,7 +4,7 @@ Desktop Wellness Companion
 
 A calmer rhythm for your everyday work.
 
-Luma 是面向 Windows 10/11 的轻量桌面健康助手。这一版提供休息、喝水提醒、每日完成记录，以及可选择启用的色温与软件调暗。
+Luma 是面向 Windows 10/11 的轻量桌面健康助手。这一版提供休息、喝水、活动提醒，今日与最近七天的完成记录，可选择启用的色温与软件调暗，以及可选的开机启动。
 
 ## 在 Windows 上运行
 
@@ -30,7 +30,10 @@ $env:PYTHONPATH = Join-Path (Get-Location) 'src'
 
 - **Break**。默认每工作 20 分钟提醒休息 20 秒，累计工作 60 分钟时安排 5 分钟长休息。可以开始、稍后或跳过。
 - **Hydration**。默认在 09:00–22:00 内每 45 分钟提醒，点击「完成」后重新计时。每天八次是应用内的记录目标。开始与结束时间相同时，表示全天提醒。
-- **Overview**。查看下次提醒和当日完成次数。离开键盘或鼠标超过两分钟会暂停计时。全屏或演示期间暂缓弹出。临近到期的提醒共用一个窗口。
+- **Activity**。默认每 50 分钟提示起身或拉伸一次，文案轮换。完成后立即重新计时，可以随时关闭。
+- **Overview**。查看当前色温、下次休息、喝水与活动时间，以及今日完成次数，并可直接开关本次运行的色温。离开键盘或鼠标超过两分钟会暂停计时。全屏或演示期间暂缓弹出。临近到期的提醒共用一个窗口。
+- **Insights**。查看今天和最近七天的完成次数。完成率的分母是已响应的提醒次数（完成、跳过、稍后），没有响应过的日子显示「暂无记录」。
+- **Settings**。可以选择启动时收起托盘，以及登录 Windows 后自动启动。开机启动写入当前用户的启动项，不需要管理员权限，随时可以关闭。
 - **Display**。先设置色温范围，再勾选「本次运行启用色温」。自动模式需要手动填写经纬度，日出日落在本机计算。软件调暗有独立开关。发现冲突、HDR 或设备异常时，页面会提示原因。查看 [显示边界和恢复流程](docs/ARCHITECTURE.md)。
 
 配置位于 `%APPDATA%\Luma\config.json`，提醒记录位于 `%LOCALAPPDATA%\Luma\data\luma.db`，运行日志位于 `%LOCALAPPDATA%\Luma\logs\luma.log`。
@@ -41,7 +44,9 @@ $env:PYTHONPATH = Join-Path (Get-Location) 'src'
 
 ```powershell
 $env:PYTHONPATH = Join-Path (Get-Location) 'src'
+$env:QT_QPA_PLATFORM = 'offscreen'
 .\.venv\Scripts\python.exe -B -m unittest discover -v
+Remove-Item Env:QT_QPA_PLATFORM
 ```
 
 ## 版本记录
