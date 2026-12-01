@@ -41,3 +41,12 @@ Reusable warnings about mistakes that are easy to repeat.
 - Avoidance: Use the `diagnose-windows-sandbox-acl` skill script once with approval, `-Path` and `-AllowRoot` set to the workspace, `-Out` set to a persistent directory beside it. Do not hand-edit permissions. Recovery records for this repository live in `D:\AgentDevRoot\luma-acl-recovery`.
 - Reflection: The error names the operation (`grantWrite`) but not the missing right; read the inspected ACL rather than the operation name before forming a theory.
 - Source: 2026-12-01 session; repair verified `writeOwner` false to true and confirmed by a confined `git status` and workspace write.
+
+## 2026-12-01 - PowerShell 5.1 Rewrites UTF-8 Text As Garbage
+
+- Status: active
+- Pitfall: `Get-Content`/`Set-Content` in Windows PowerShell 5.1 default to the ANSI code page. Reading a UTF-8 file that contains Chinese and writing it back corrupts the characters and can break Python string literals.
+- Impact: Silent file corruption that only shows up as a `SyntaxError` or mojibake later.
+- Avoidance: Edit repository text with the file tools. When a shell round trip is unavoidable, pass `-Encoding utf8` on both read and write and re-read the file to confirm. Keep the no-BOM rule in mind.
+- Reflection: Treat the editor as the safe path and the shell as the risky path for every non-ASCII file.
+- Source: 2026-12-01 offline screenshot helper rewrite during the Phase 4 interface work.

@@ -4,7 +4,9 @@ from collections.abc import Callable
 from datetime import date
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHeaderView, QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+)
 
 from luma_desktop.reminders.scheduler import Kind
 from luma_desktop.storage.history import DailyTotals
@@ -24,6 +26,8 @@ class InsightsPage(QWidget):
         self._read_days = read_days
         self._water_goal = water_goal
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
         self.summary = QLabel()
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
@@ -33,9 +37,13 @@ class InsightsPage(QWidget):
         self.days = QTableWidget(0, len(COLUMNS))
         self.days.setHorizontalHeaderLabels(COLUMNS)
         self.days.verticalHeader().setVisible(False)
+        self.days.verticalHeader().setDefaultSectionSize(22)
         self.days.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.days.horizontalHeader().setStretchLastSection(True)
-        layout.addWidget(self.days)
+        self.days.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        header = self.days.horizontalHeader()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        layout.addWidget(self.days, stretch=1)
         note = QLabel(RATE_NOTE)
         note.setWordWrap(True)
         layout.addWidget(note)

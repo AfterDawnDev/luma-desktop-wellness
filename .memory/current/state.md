@@ -2,8 +2,8 @@
 
 - Status: in_progress
 - Started: 2026-12-01
-- Task: Phase 4 — Activity, Insights and start-on-login are implemented; interface refinement remains.
-- Baseline: `b8aac3e` holds Batches A and B. Batch C1 (start on login) is implemented and verified, awaiting its Git checkpoint.
-- Batch C1 shipped: `platform/windows_startup.py` (per-user Run entry, injectable registry, source vs packaged command), `start_on_login` in `config.json` with validation, a Settings checkbox, startup reconciliation of a stale path, and an OSError rollback that restores both the entry and the checkbox.
-- Remaining in Phase 4: interface refinement (C2), to be scoped separately.
-- Environment: the session runs with full access, so tests and Git write directly.
+- Task: Phase 4 — Activity, Insights and start-on-login are implemented; the interface pass is in progress.
+- Baseline: `5dbf8ca` holds Batches A, B and C1. The theme pass (C2a) is implemented and verified, awaiting its Git checkpoint.
+- C2a shipped: `ui/theme.py` with the brand palette applied once at startup, sidebar scrollbar disabled, a taller default window (620×520), and an Insights table that fits all seven rows with every column visible.
+- Visual checks were done by rendering the window offscreen to PNG; previews live in `D:\AgentDevRoot\luma-ui-previews\`. The user's desktop was never touched.
+- Remaining in Phase 4: C2b, restructuring the Overview page into labelled rows (needs a scope confirmation, about 110 lines).

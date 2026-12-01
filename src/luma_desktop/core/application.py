@@ -18,6 +18,7 @@ from luma_desktop.ui.branding import app_icon
 from luma_desktop.ui.display_page import DisplayPage
 from luma_desktop.ui.insights_page import InsightsPage
 from luma_desktop.ui.reminder_settings import ReminderSettings
+from luma_desktop.ui.theme import apply_theme
 from luma_desktop.ui.window import MainWindow
 
 
@@ -53,6 +54,7 @@ def run_application(app: QApplication, paths: AppPaths) -> int:
 
 def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -> int:
     app.setQuitOnLastWindowClosed(False)
+    apply_theme(app)
     icon = app_icon()
     app.setWindowIcon(icon)
     store = SettingsStore(paths.settings)

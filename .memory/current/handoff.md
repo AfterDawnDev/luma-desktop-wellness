@@ -9,9 +9,15 @@ Phase 4 Batches A (Activity), B (Insights) and C1 (start on login) are implement
 - `core/application.py`: reconciles the entry at startup (rewrites a stale path), reverts both the registry entry and the checkbox when the write is denied or the config cannot be saved, and disables the checkbox on non-Windows platforms.
 - Tests inject `FakeRegistry`; the suite never creates a real Run entry.
 
-## Next: Batch C2
+## Interface state
 
-Interface refinement only: the agreed sidebar order (Overview, Display, Break, Hydration, Activity, Insights, Settings) and the palette in `.memory/project/requirements.md`. Audit the current Overview page before changing it; the requirement asks it to show the current colour temperature, the next break and water, today's completions and a quick toggle. Scope it before editing.
+`ui/theme.py` holds the palette and one stylesheet, applied by `apply_theme(app)` at startup. The window now opens at 620×520; the sidebar hides its scrollbar; the Insights table uses stretched header sections and 22 px rows so all seven days fit.
+
+Preview without touching the desktop: set `QT_QPA_PLATFORM=offscreen`, load a CJK font with `QFontDatabase.addApplicationFont(r"C:\Windows\Fonts\msyh.ttc")`, then `window.grab().save(path)`. Without the font the render is all tofu boxes.
+
+## Next: Batch C2b
+
+The Overview page is still one `QLabel` filled with `\n\n`-separated text by `ReminderRuntime.refresh()` and `DisplayRuntime`. The requirement asks for the current colour temperature, the next break and water, today's completions and a quick toggle, so the next step is a small structured widget (label rows driven by signals) instead of one text blob. `test_reminder_runtime` asserts on `window.headline.text()`, so that test changes with the widget. Scope it before editing.
 
 ## Constraints
 

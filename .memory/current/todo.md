@@ -6,5 +6,6 @@
 - [x] Batch A: Activity reminder integrated into the shared scheduler and popup.
 - [x] Batch B: Insights page reading today and the last seven days.
 - [x] Batch C1: optional start on login behind a Windows adapter.
-- [ ] Batch C2: interface refinement, scoped separately.
+- [x] C2a: brand theme, sidebar and window sizing, Insights table fit.
+- [ ] C2b: restructure the Overview page into labelled rows (scope to confirm).
 - [ ] Headless verification and a local Git checkpoint per batch.
