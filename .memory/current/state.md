@@ -2,8 +2,8 @@
 
 - Status: in_progress
 - Started: 2026-12-01
-- Task: Phase 4 — Activity reminders (done) and habit statistics (next).
-- Baseline: `510e61a`; Batch A is implemented and verified, awaiting its Git checkpoint.
-- Batch A shipped: `ActivityPolicy` (default 50 minutes, enabled), `Kind.ACTIVITY` in the shared scheduler and merge window, rotating stand-up/stretch prompt in the single popup, Activity settings page, today's activity count in the overview and tray summary. No database migration was needed.
-- Product scope and open points: `.memory/project/requirements.md`. Completion rate uses responded prompts (complete + skip + snooze) as its denominator, confirmed by the user on 2026-12-01.
-- Environment: confined shell can read the repository; writes inside subdirectories and Git index writes need full access.
+- Task: Phase 4 — Activity reminders and habit statistics are implemented; start on login and interface refinement remain.
+- Baseline: `b6b9f50` holds Batch A. Batch B (Insights) is implemented and verified, awaiting its Git checkpoint.
+- Batch B shipped: `DailyTotals` aggregation in `storage/history.py`, `ui/insights_page.py` with today's totals, today's completion rate and a seven-day table, `ReminderRuntime.weekly_totals` plus a `history_changed` hook, and an Insights section in the sidebar before Settings.
+- Completion rate uses responded prompts (complete + skip + snooze) as the denominator; a day without responses shows 暂无记录. No health scoring.
+- Environment: full access is now the session policy, so tests and Git write directly.

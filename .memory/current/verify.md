@@ -1,6 +1,7 @@
 # Verification
 
-- Batch A (`2026-12-01`): `python -B -m unittest discover` with `QT_QPA_PLATFORM=offscreen` ran 44 tests, `OK` (38 previous + 6 new). Command needs full access because the suite builds temporary directories.
-- Covered by the new tests: Activity default 50 minutes and enable flag, shared merge window, immediate completion without a rest timer, disabled state hiding the countdown, interval change resetting the countdown, configuration range rejection, and the popup test that records today's activity count and persists it.
-- Not covered yet: seven-day aggregates (Batch B), start on login (Batch C).
+- Batch A (`2026-12-01`): 44 offscreen tests, `OK`.
+- Batch B (`2026-12-01`): 48 offscreen tests, `OK`, exit code 0. Four new tests cover daily aggregation of completed and responded counts, the completion-rate denominator, excluding days outside the range, the seven-row table with 今天/昨天 labels, the rate column, the empty state, and the water goal in the today summary.
+- `python -B -m unittest discover` with `QT_QPA_PLATFORM=offscreen` from the repository root; the session now runs with full access, so no temporary-directory workaround is needed.
+- Not covered yet: start on login and interface refinement (Batch C).
 - Pending for release: real Windows display, HDR, hot-plug, native notification and long-session acceptance.

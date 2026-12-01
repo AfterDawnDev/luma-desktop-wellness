@@ -1,7 +1,7 @@
 """Drive reminder state and present it through one Qt timer."""
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import date, datetime, timedelta
 import logging
 import sqlite3
 import time
@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from luma_desktop.platform.windows_attention import attention
 from luma_desktop.reminders.scheduler import Action, Kind, ReminderScheduler
-from luma_desktop.storage.history import ReminderHistory
+from luma_desktop.storage.history import DailyTotals, ReminderHistory
 from luma_desktop.storage.paths import AppPaths
 from luma_desktop.storage.preferences import ReminderPreferences
 from luma_desktop.ui.reminder_popup import ReminderPopup
@@ -46,6 +46,7 @@ class ReminderRuntime:
         self._history_issue = ""
         self._display_status = "色温关闭"
         self._suspended = False
+        self.history_changed: Callable[[], None] | None = None
         try:
             self._history = ReminderHistory(paths.database)
         except (OSError, sqlite3.Error):
@@ -100,6 +101,23 @@ class ReminderRuntime:
             self._counts[kind] = self._counts.get(kind, 0) + 1
         self.scheduler.resolve(kind, action)
         self.refresh()
+        if self.history_changed is not None:
+            self.history_changed()
+
+    def weekly_totals(self, days: int = 7) -> list[tuple[date, DailyTotals]]:
+        """One entry per day, oldest first, today last, empty days included."""
+        today = self.calendar().date()
+        first = today - timedelta(days=max(0, days - 1))
+        found: dict[date, DailyTotals] = {}
+        if self._history is not None:
+            try:
+                found = self._history.daily_totals(first, today)
+            except sqlite3.Error:
+                log.warning("Could not read reminder totals", exc_info=True)
+        return [
+            (first + timedelta(days=offset), found.get(first + timedelta(days=offset), DailyTotals()))
+            for offset in range(max(0, days))
+        ]
 
     def _load_day(self, now: datetime) -> None:
         if self._day == now.date():

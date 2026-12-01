@@ -15,6 +15,7 @@ from luma_desktop.system.instance import SingleInstance
 from luma_desktop.system.tray import TrayIcon
 from luma_desktop.ui.branding import app_icon
 from luma_desktop.ui.display_page import DisplayPage
+from luma_desktop.ui.insights_page import InsightsPage
 from luma_desktop.ui.reminder_settings import ReminderSettings
 from luma_desktop.ui.window import MainWindow
 
@@ -82,6 +83,11 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     window.add_section("Hydration", controls.water_page)
     window.add_section("Activity", controls.activity_page)
     reminders = ReminderRuntime(paths, settings.reminders, window, tray)
+    insights = InsightsPage(
+        reminders.weekly_totals, lambda: reminders.scheduler.water.daily_goal,
+    )
+    window.add_section("Insights", insights)
+    reminders.history_changed = insights.refresh
     display_page = DisplayPage(settings.display)
     window.add_section("Display", display_page, index=1)
 

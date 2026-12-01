@@ -1,10 +1,27 @@
 """SQLite reminder history initialized with ordered, transactional migrations."""
 
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 import sqlite3
 
 from luma_desktop.reminders.scheduler import Action, Kind
+
+
+@dataclass(frozen=True)
+class DailyTotals:
+    """Completed and responded prompt counts for one local day."""
+
+    completed: dict[Kind, int] = field(default_factory=dict)
+    responded: dict[Kind, int] = field(default_factory=dict)
+
+    @property
+    def completion_rate(self) -> float | None:
+        """Completed share of answered prompts. None when nothing was answered."""
+        answered = sum(self.responded.values())
+        if answered == 0:
+            return None
+        return sum(self.completed.values()) / answered
 
 
 class ReminderHistory:
@@ -47,6 +64,25 @@ class ReminderHistory:
         )
         kinds = {kind.value: kind for kind in Kind}
         return {kinds[kind]: count for kind, count in rows if kind in kinds}
+
+    def daily_totals(self, first_day: date, last_day: date) -> dict[date, DailyTotals]:
+        """Totals per day in the inclusive range. Days without events are omitted."""
+        rows = self._db.execute(
+            "SELECT local_day, kind, action, COUNT(*) FROM reminder_events "
+            "WHERE local_day BETWEEN ? AND ? GROUP BY local_day, kind, action",
+            (first_day.isoformat(), last_day.isoformat()),
+        )
+        kinds = {kind.value: kind for kind in Kind}
+        buckets: dict[date, dict[str, dict[Kind, int]]] = {}
+        for day_text, kind_text, action_text, count in rows:
+            kind = kinds.get(kind_text)
+            if kind is None:
+                continue
+            bucket = buckets.setdefault(date.fromisoformat(day_text), {"completed": {}, "responded": {}})
+            bucket["responded"][kind] = bucket["responded"].get(kind, 0) + count
+            if action_text == Action.COMPLETE:
+                bucket["completed"][kind] = bucket["completed"].get(kind, 0) + count
+        return {day: DailyTotals(**bucket) for day, bucket in buckets.items()}
 
     def close(self) -> None:
         self._db.close()

@@ -1,21 +1,19 @@
 # Handoff
 
-Phase 4 Batch A (Activity) is implemented and verified; 44 offscreen tests pass. Next is Batch B, Insights.
+Phase 4 Batches A (Activity) and B (Insights) are implemented and verified; 48 offscreen tests pass. Next is Batch C: optional start on login and interface refinement.
 
-## How Activity is wired
+## Where Insights lives
 
-- `reminders/policy.py` holds `ActivityPolicy` (default 50 minutes, enabled). `storage/preferences.py` exposes `activity_enabled` and `activity_minutes` and returns three policies.
-- `reminders/scheduler.py` owns `Kind.ACTIVITY`: `_interval`, `tick`, `snapshot().seconds_to_activity`, `can_resolve`, `start_rest` and `configure` all treat it as a prompt without a rest timer. Only `LONG_BREAK` and `SHORT_BREAK` start a rest.
-- `ui/reminder_popup.py` rotates the two prompts in `ACTIVITY_PROMPTS`; `ui/reminder_settings.py` builds pages from `NUMBER_FIELDS` and `TIME_FIELDS`, so another kind needs one table entry and one section line in `core/application.py`.
-- History already stores `kind` as text, so new kinds need no schema migration.
+- `storage/history.py` exposes `DailyTotals` (completed/responded per kind, `completion_rate` property) and `ReminderHistory.daily_totals(first_day, last_day)`, which groups the existing `reminder_events` table by day, kind and action. No schema change.
+- `ui/insights_page.py` renders a two-line summary, the seven-day `QTableWidget` and a note explaining the denominator. It takes `read_days` and `water_goal` callables so it stays independent of the database.
+- `ReminderRuntime.weekly_totals(days)` returns seven entries oldest first with empty days filled in. `ReminderRuntime.history_changed` is called after every recorded answer; `core/application.py` points it at `insights.refresh`.
 
-## Next: Batch B (Insights)
+## Next: Batch C
 
-Read `storage/history.py` (`reminder_events` with `kind`, `action`, `recorded_at`, `local_day`). Today and last-seven-day counts, completion rate over responded prompts, empty state, and wording that explains the denominator. No health scoring or medical framing.
+Start on login belongs behind a Windows adapter: the requirement is a user-controlled toggle that does not disturb the existing start-in-tray setting or the single-instance lifecycle. Interface work should keep the agreed sidebar order (Overview, Display, Break, Hydration, Activity, Insights, Settings) and the brand palette in `.memory/project/requirements.md`.
 
 ## Constraints
 
 - Do not exceed 100 lines of code in one change without confirming the scope first.
-- Default to `QT_QPA_PLATFORM=offscreen` and temporary data; never take over the user's desktop.
-- Confined shell writes inside subdirectories and Git index writes need full access. Do not re-fix permissions; see `.memory/lessons/pitfalls.md`.
+- Default to `QT_QPA_PLATFORM=offscreen` and temporary data for tests; never take over the user's desktop.
 - Read `.memory/project/requirements.md` for delivery scope and `.memory/project/rules.md` for collaboration rules.
