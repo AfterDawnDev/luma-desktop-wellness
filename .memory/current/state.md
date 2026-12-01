@@ -2,8 +2,8 @@
 
 - Status: in_progress
 - Started: 2026-12-01
-- Task: Phase 4 — Activity reminders and habit statistics are implemented; start on login and interface refinement remain.
-- Baseline: `b6b9f50` holds Batch A. Batch B (Insights) is implemented and verified, awaiting its Git checkpoint.
-- Batch B shipped: `DailyTotals` aggregation in `storage/history.py`, `ui/insights_page.py` with today's totals, today's completion rate and a seven-day table, `ReminderRuntime.weekly_totals` plus a `history_changed` hook, and an Insights section in the sidebar before Settings.
-- Completion rate uses responded prompts (complete + skip + snooze) as the denominator; a day without responses shows 暂无记录. No health scoring.
-- Environment: full access is now the session policy, so tests and Git write directly.
+- Task: Phase 4 — Activity, Insights and start-on-login are implemented; interface refinement remains.
+- Baseline: `b8aac3e` holds Batches A and B. Batch C1 (start on login) is implemented and verified, awaiting its Git checkpoint.
+- Batch C1 shipped: `platform/windows_startup.py` (per-user Run entry, injectable registry, source vs packaged command), `start_on_login` in `config.json` with validation, a Settings checkbox, startup reconciliation of a stale path, and an OSError rollback that restores both the entry and the checkbox.
+- Remaining in Phase 4: interface refinement (C2), to be scoped separately.
+- Environment: the session runs with full access, so tests and Git write directly.

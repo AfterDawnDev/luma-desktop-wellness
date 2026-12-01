@@ -13,6 +13,7 @@ from luma_desktop import APP_NAME, PRODUCT_NAME
 
 class MainWindow(QWidget):
     start_in_tray_changed = Signal(bool)
+    start_on_login_changed = Signal(bool)
     exit_requested = Signal()
 
     def __init__(self, icon: QIcon, can_hide: Callable[[], bool]) -> None:
@@ -62,6 +63,9 @@ class MainWindow(QWidget):
         self.start_in_tray = QCheckBox("启动 Luma 时收起到托盘")
         self.start_in_tray.toggled.connect(self.start_in_tray_changed.emit)
         preferences.addWidget(self.start_in_tray)
+        self.start_on_login = QCheckBox("登录 Windows 后自动启动 Luma")
+        self.start_on_login.toggled.connect(self.start_on_login_changed.emit)
+        preferences.addWidget(self.start_on_login)
         preferences.addStretch()
         self.add_section("Settings", self.settings_page)
         self.sections.setCurrentRow(0)
@@ -91,6 +95,11 @@ class MainWindow(QWidget):
         self.start_in_tray.blockSignals(True)
         self.start_in_tray.setChecked(enabled)
         self.start_in_tray.blockSignals(False)
+
+    def set_start_on_login(self, enabled: bool) -> None:
+        self.start_on_login.blockSignals(True)
+        self.start_on_login.setChecked(enabled)
+        self.start_on_login.blockSignals(False)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._can_hide():

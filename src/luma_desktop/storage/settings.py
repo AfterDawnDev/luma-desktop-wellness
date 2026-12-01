@@ -19,6 +19,7 @@ class SettingsError(ValueError):
 @dataclass(frozen=True)
 class Settings:
     start_in_tray: bool = False
+    start_on_login: bool = False
     reminders: ReminderPreferences = ReminderPreferences()
     display: DisplayPreferences = DisplayPreferences()
 
@@ -39,6 +40,8 @@ class SettingsStore:
     def save(self, settings: Settings) -> None:
         if type(settings.start_in_tray) is not bool:
             raise SettingsError("启动到托盘必须是开或关。")
+        if type(settings.start_on_login) is not bool:
+            raise SettingsError("开机启动必须是开或关。")
         data = self._read()
         self._decode(data)
         try:
@@ -47,6 +50,7 @@ class SettingsStore:
         except ValueError as error:
             raise SettingsError(str(error)) from error
         data["start_in_tray"] = settings.start_in_tray
+        data["start_on_login"] = settings.start_on_login
         for key in ("reminders", "display"):
             data.setdefault(key, {}).update(asdict(getattr(settings, key)))
         write_json(self.path, data)
@@ -72,6 +76,8 @@ class SettingsStore:
             raise SettingsError("此版本暂不支持配置文件的版本。")
         if type(data.get("start_in_tray", False)) is not bool:
             raise SettingsError("启动到托盘必须是开或关。")
+        if type(data.get("start_on_login", False)) is not bool:
+            raise SettingsError("开机启动必须是开或关。")
         return data
 
     @staticmethod
@@ -83,7 +89,11 @@ class SettingsStore:
                 raise SettingsError(f"配置段 {key} 的格式无效。")
             sections[key] = model(**{field.name: values[field.name] for field in fields(model)
                                       if field.name in values})
-        settings = Settings(start_in_tray=data.get("start_in_tray", False), **sections)
+        settings = Settings(
+            start_in_tray=data.get("start_in_tray", False),
+            start_on_login=data.get("start_on_login", False),
+            **sections,
+        )
         try:
             settings.reminders.policies()
             settings.display.validate()

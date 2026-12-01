@@ -33,6 +33,13 @@ class SettingsTests(TestCase):
         self.store.save(Settings(start_in_tray=True))
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8"))["other"], "保留")
 
+    def test_start_on_login_defaults_to_off_and_round_trips(self):
+        self.assertFalse(self.store.initialize().start_on_login)
+        self.store.save(Settings(start_on_login=True))
+        self.assertTrue(SettingsStore(self.path).load().start_on_login)
+        self.store.save(Settings(start_on_login=False))
+        self.assertFalse(SettingsStore(self.path).load().start_on_login)
+
     def test_invalid_files_are_preserved(self):
         self.path.parent.mkdir()
         for content in (
@@ -40,6 +47,7 @@ class SettingsTests(TestCase):
             b"\xff",
             b'{"schema_version":99,"start_in_tray":true}',
             b'{"schema_version":1,"start_in_tray":"yes"}',
+            b'{"schema_version":1,"start_on_login":"yes"}',
             b'{"schema_version":true}',
             b'{"schema_version":1,"extra":1e400}',
             b'{"schema_version":1,"extra":' + b"1" * 4500 + b"}",

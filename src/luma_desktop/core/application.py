@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication
 from luma_desktop.core.display_runtime import DisplayRuntime
 from luma_desktop.core.reminder_runtime import ReminderRuntime
 from luma_desktop.platform.windows_events import WindowsEvents
+from luma_desktop.platform.windows_startup import StartupEntry
 from luma_desktop.storage.paths import AppPaths
 from luma_desktop.storage.settings import Settings, SettingsError, SettingsStore
 from luma_desktop.system.instance import SingleInstance
@@ -78,6 +79,18 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         window.start_in_tray.setEnabled(False)
         window.status.setText(f"无法读取配置，正在使用默认设置。原文件保留在\n{paths.settings}")
     window.set_start_in_tray(settings.start_in_tray)
+    startup = StartupEntry()
+    if not startup.supported:
+        window.start_on_login.setEnabled(False)
+        window.start_on_login.setToolTip("当前系统不支持 Windows 开机启动项。")
+    elif writable:
+        try:
+            startup.set_enabled(settings.start_on_login)
+        except OSError:
+            log.warning("Could not reconcile the start-on-login entry", exc_info=True)
+            window.start_on_login.setEnabled(False)
+            window.status.setText("无法写入开机启动项，请检查系统权限。")
+    window.set_start_on_login(settings.start_on_login and startup.supported)
     controls = ReminderSettings(settings.reminders)
     window.add_section("Break", controls.break_page)
     window.add_section("Hydration", controls.water_page)
@@ -118,6 +131,24 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         if not save_preferences(replace(settings, start_in_tray=enabled)):
             window.set_start_in_tray(settings.start_in_tray)
 
+    def save_startup_preference(enabled: bool) -> None:
+        if not startup.supported:
+            window.set_start_on_login(settings.start_on_login)
+            return
+        try:
+            startup.set_enabled(enabled)
+        except OSError:
+            log.warning("Could not update the start-on-login entry", exc_info=True)
+            window.set_start_on_login(settings.start_on_login)
+            window.status.setText("无法修改开机启动项，请检查系统权限。")
+            return
+        if not save_preferences(replace(settings, start_on_login=enabled)):
+            window.set_start_on_login(settings.start_on_login)
+            try:
+                startup.set_enabled(settings.start_on_login)
+            except OSError:
+                log.warning("Could not restore the start-on-login entry", exc_info=True)
+
     def save_reminders(page) -> None:
         proposed = controls.proposed(page)
         if save_preferences(replace(settings, reminders=proposed)):
@@ -149,6 +180,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
 
     instance.activation_requested.connect(reopen)
     window.start_in_tray_changed.connect(save_start_preference)
+    window.start_on_login_changed.connect(save_startup_preference)
     window.exit_requested.connect(app.quit)
     native_events = None
     if app.platformName() == "windows":

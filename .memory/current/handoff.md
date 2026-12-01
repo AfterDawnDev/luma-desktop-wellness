@@ -1,16 +1,17 @@
 # Handoff
 
-Phase 4 Batches A (Activity) and B (Insights) are implemented and verified; 48 offscreen tests pass. Next is Batch C: optional start on login and interface refinement.
+Phase 4 Batches A (Activity), B (Insights) and C1 (start on login) are implemented and verified; 54 offscreen tests pass. Remaining: Batch C2, interface refinement.
 
-## Where Insights lives
+## Where start-on-login lives
 
-- `storage/history.py` exposes `DailyTotals` (completed/responded per kind, `completion_rate` property) and `ReminderHistory.daily_totals(first_day, last_day)`, which groups the existing `reminder_events` table by day, kind and action. No schema change.
-- `ui/insights_page.py` renders a two-line summary, the seven-day `QTableWidget` and a note explaining the denominator. It takes `read_days` and `water_goal` callables so it stays independent of the database.
-- `ReminderRuntime.weekly_totals(days)` returns seven entries oldest first with empty days filled in. `ReminderRuntime.history_changed` is called after every recorded answer; `core/application.py` points it at `insights.refresh`.
+- `platform/windows_startup.py`: `StartupEntry(registry, command, key, name)` with `supported`, `is_enabled`, `is_current`, `set_enabled`. `WinRegistry` imports `winreg` inside its methods so other platforms still import the module. `startup_command()` returns the packaged path when frozen, otherwise `pythonw.exe -m luma_desktop`.
+- `storage/settings.py`: `Settings.start_on_login` is validated on read and save, defaults to off, and old config files without the key keep working.
+- `core/application.py`: reconciles the entry at startup (rewrites a stale path), reverts both the registry entry and the checkbox when the write is denied or the config cannot be saved, and disables the checkbox on non-Windows platforms.
+- Tests inject `FakeRegistry`; the suite never creates a real Run entry.
 
-## Next: Batch C
+## Next: Batch C2
 
-Start on login belongs behind a Windows adapter: the requirement is a user-controlled toggle that does not disturb the existing start-in-tray setting or the single-instance lifecycle. Interface work should keep the agreed sidebar order (Overview, Display, Break, Hydration, Activity, Insights, Settings) and the brand palette in `.memory/project/requirements.md`.
+Interface refinement only: the agreed sidebar order (Overview, Display, Break, Hydration, Activity, Insights, Settings) and the palette in `.memory/project/requirements.md`. Audit the current Overview page before changing it; the requirement asks it to show the current colour temperature, the next break and water, today's completions and a quick toggle. Scope it before editing.
 
 ## Constraints
 
