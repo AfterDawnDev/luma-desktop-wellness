@@ -83,6 +83,23 @@ class DisplayPageTests(TestCase):
         self.assertEqual(self.page._kelvin.value(), 4500)
         self.assertFalse(self.page.save_button.isEnabled())
 
+    def test_display_modes_are_exclusive_and_can_be_reloaded(self):
+        automatic = DisplayPreferences(4500, 2500, 6500, True, 31.2, 121.5, 0)
+        self.page.load(automatic)
+        self.assertEqual(self.page.values(), automatic)
+        seen = []
+        self.page.changed.connect(lambda: seen.append(self.page.values().automatic))
+        self.page._manual.click()
+        self.page._manual.click()
+        self.assertFalse(self.page.automatic.isChecked())
+        self.assertTrue(self.page._manual.isChecked())
+        self.assertEqual(seen, [False])
+        self.assertTrue(self.page.save_button.isEnabled())
+        self.page.load(automatic)
+        self.assertFalse(self.page._manual.isChecked())
+        self.assertEqual(self.page.values(), automatic)
+        self.assertFalse(self.page.save_button.isEnabled())
+
     def test_invalid_coordinates_are_rejected(self):
         self.page._latitude.setText("not-a-number")
         with self.assertRaises(ValueError):

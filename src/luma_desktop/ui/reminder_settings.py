@@ -4,10 +4,11 @@ from dataclasses import replace
 
 from PySide6.QtCore import QTime, Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QFormLayout, QHBoxLayout, QPushButton, QSpinBox, QTimeEdit, QVBoxLayout, QWidget,
+    QFormLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QTimeEdit, QVBoxLayout, QWidget,
 )
 
 from luma_desktop.storage.preferences import ReminderPreferences
+from luma_desktop.ui.controls import ToggleSwitch
 from luma_desktop.ui.page import card
 
 NUMBER_FIELDS = {
@@ -64,8 +65,15 @@ class _PreferencePage(QWidget):
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
         self._fields = {}
         self._enabled_key = f"{kind}_enabled"
-        self._enabled = QCheckBox("启用提醒")
-        form.addRow(self._enabled)
+        self._enabled = ToggleSwitch("启用提醒")
+        status = QHBoxLayout()
+        heading = QLabel(self._enabled.accessibleName())
+        heading.setProperty("role", "section")
+        status.addWidget(heading, stretch=1)
+        status.addWidget(self._enabled)
+        status_panel = card(status, max_width=560)
+        status_panel.setProperty("role", "accentPanel")
+        outer.addWidget(status_panel)
         for key, label, maximum, suffix in NUMBER_FIELDS[kind]:
             field = QSpinBox()
             field.setRange(1, maximum)

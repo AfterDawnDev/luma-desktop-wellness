@@ -2,11 +2,12 @@
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
+    QButtonGroup, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
     QSlider, QVBoxLayout, QWidget,
 )
 
 from luma_desktop.storage.preferences import DisplayPreferences
+from luma_desktop.ui.controls import ToggleSwitch
 from luma_desktop.ui.page import card
 
 
@@ -46,21 +47,35 @@ class DisplayPage(QWidget):
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
-        self.enabled = QCheckBox("本次运行启用色温")
-        self.enabled.setToolTip("勾选后立即生效；取消勾选会恢复原始色彩曲线。")
-        form.addRow(self.enabled)
-        self.automatic = QCheckBox("按本地日出日落调节")
-        form.addRow(self.automatic)
+        self.enabled = ToggleSwitch("本次运行启用色温")
+        self.enabled.setToolTip("打开后立即生效，关闭会恢复原始色彩曲线。")
+        form.addRow(self.enabled.accessibleName(), self.enabled)
+        self._manual = QPushButton("手动")
+        self.automatic = QPushButton("日出日落")
+        modes = QButtonGroup(self)
+        mode_row = QHBoxLayout()
+        mode_row.setSpacing(6)
+        for button in (self._manual, self.automatic):
+            button.setProperty("role", "mode")
+            button.setCheckable(True)
+            modes.addButton(button)
+            mode_row.addWidget(button)
+        form.addRow("调节方式", mode_row)
         self._kelvin = self._slider(form, "手动色温", 2500, 6500, 50, " K")
         self._minimum = self._slider(form, "最暖限制", 2500, 6500, 50, " K")
         self._maximum = self._slider(form, "最冷限制", 2500, 6500, 50, " K")
         self._latitude = self._coordinate(form, "纬度（北纬为正）", preferences.latitude)
         self._longitude = self._coordinate(form, "经度（东经为正）", preferences.longitude)
-        self.dim_enabled = QCheckBox("本次运行启用软件调暗")
+        self.dim_enabled = ToggleSwitch("本次运行启用软件调暗")
         self.dim_enabled.setToolTip("降低画面视觉亮度，显示器背光保持原值。")
-        form.addRow(self.dim_enabled)
-        self._dim = self._slider(form, "软件调暗", 0, 60, 1, "%")
         content.addWidget(card(fields, max_width=620))
+
+        dimming = QFormLayout()
+        dimming.setHorizontalSpacing(20)
+        dimming.setVerticalSpacing(10)
+        dimming.addRow(self.dim_enabled.accessibleName(), self.dim_enabled)
+        self._dim = self._slider(dimming, "调暗强度", 0, 60, 1, "%")
+        content.addWidget(card(dimming, max_width=620))
         content.addStretch()
         scroll.setWidget(panel)
         outer.addWidget(scroll, stretch=1)
@@ -104,6 +119,7 @@ class DisplayPage(QWidget):
         slider.setSingleStep(step)
         slider.setPageStep(step * 5)
         slider.setMinimumWidth(260)
+        slider.setMinimumHeight(24)
         value = QLabel()
         value.setMinimumWidth(66)
         value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -146,7 +162,8 @@ class DisplayPage(QWidget):
     def load(self, preferences: DisplayPreferences) -> None:
         self._loading = True
         try:
-            self.automatic.setChecked(preferences.automatic)
+            mode = self.automatic if preferences.automatic else self._manual
+            mode.setChecked(True)
             self._kelvin.setValue(preferences.manual_kelvin)
             self._minimum.setValue(preferences.min_kelvin)
             self._maximum.setValue(preferences.max_kelvin)

@@ -76,10 +76,10 @@ class ReminderRuntime:
 
     def _pause(self, paused: bool) -> None:
         self.scheduler.paused = paused
-        for control in (self.window.pause, self.tray.pause):
-            previous = control.blockSignals(True)
-            control.setChecked(paused)
-            control.blockSignals(previous)
+        self.window.overview.set_paused(paused)
+        previous = self.tray.pause.blockSignals(True)
+        self.tray.pause.setChecked(paused)
+        self.tray.pause.blockSignals(previous)
         self.refresh()
 
     def _start_rest(self, kind: Kind) -> None:
@@ -154,12 +154,10 @@ class ReminderRuntime:
             if state.seconds_to_activity is not None:
                 summary += f"  ·  下次活动 {next_activity}"
         self.tray.next_reminder.setText(summary)
-        today = (f"休息 {rests} 次  ·  喝水 {water}/{self.scheduler.water.daily_goal} 次"
-                 f"  ·  活动 {activity} 次")
-        if self._history_issue:
-            today += f"\n{self._history_issue}"
         self.window.overview.present(
-            self._display_status, next_rest, next_water, next_activity, today,
+            self._display_status, next_rest, next_water, next_activity,
+            rests=rests, drinks=water, goal=self.scheduler.water.daily_goal, moves=activity,
+            history_issue=self._history_issue,
         )
 
     def close(self) -> None:

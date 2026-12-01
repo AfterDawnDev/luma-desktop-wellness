@@ -34,17 +34,14 @@ class ReminderPopup(QDialog):
         layout.setContentsMargins(18, 16, 18, 18)
         layout.setSpacing(12)
         title = QLabel("Luma 提醒")
-        title.setProperty("role", "value")
-        font = title.font()
-        font.setBold(True)
-        title.setFont(font)
+        title.setProperty("role", "section")
         layout.addWidget(title)
         self.rows = {}
         for kind, label in LABELS.items():
             block = QVBoxLayout()
             block.setSpacing(10)
             caption = QLabel(label)
-            caption.setProperty("muted", True)
+            caption.setProperty("role", "reminderLabel")
             block.addWidget(caption)
             detail = QLabel()
             detail.setWordWrap(True)
@@ -62,6 +59,7 @@ class ReminderPopup(QDialog):
                 actions.addWidget(button)
             block.addLayout(actions)
             frame = card(block)
+            frame.setProperty("role", "accentPanel")
             layout.addWidget(frame)
             self.rows[kind] = (frame, detail, primary)
         self._resting = None

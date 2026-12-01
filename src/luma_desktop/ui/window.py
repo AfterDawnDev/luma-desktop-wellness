@@ -1,15 +1,17 @@
-"""The main window: header, section list and the page stack."""
+"""The native main window with a navigation rail and section pages."""
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtGui import QCloseEvent, QIcon
 from PySide6.QtWidgets import (
-    QCheckBox, QHBoxLayout, QLabel, QListWidget, QPushButton, QStackedWidget, QVBoxLayout,
-    QWidget,
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea,
+    QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from luma_desktop import APP_NAME, PRODUCT_NAME
+from luma_desktop import PRODUCT_NAME
+from luma_desktop.ui.controls import ToggleSwitch
+from luma_desktop.ui.icons import section_icon
 from luma_desktop.ui.overview_page import OverviewPage
 from luma_desktop.ui.page import Page, card
 
@@ -24,78 +26,79 @@ class MainWindow(QWidget):
         self._can_hide = can_hide
         self._settings_section = None
         self.setObjectName("mainWindow")
-        self.setWindowTitle(APP_NAME)
+        self.setWindowTitle(PRODUCT_NAME)
         self.setWindowIcon(icon)
         self.setMinimumSize(780, 560)
         self.resize(900, 640)
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(24, 20, 24, 16)
-        root.setSpacing(16)
-
-        header = QHBoxLayout()
-        header.setSpacing(10)
-        mark = QLabel()
-        mark.setPixmap(icon.pixmap(28, 28))
-        header.addWidget(mark)
-        name = QLabel(PRODUCT_NAME)
-        name.setProperty("role", "value")
-        font = name.font()
-        font.setBold(True)
-        name.setFont(font)
-        header.addWidget(name)
-        header.addStretch()
-        root.addLayout(header)
-
-        content = QHBoxLayout()
-        content.setSpacing(24)
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        rail = QFrame()
+        rail.setObjectName("navigationRail")
+        rail.setFixedWidth(164)
+        navigation = QVBoxLayout(rail)
+        navigation.setContentsMargins(13, 24, 13, 20)
         self.sections = QListWidget()
         self.sections.setObjectName("sections")
-        self.sections.setFixedWidth(156)
+        self.sections.setIconSize(QSize(21, 21))
         self.sections.setAccessibleName("页面导航")
-        self.sections.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.sections.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        content.addWidget(self.sections)
+        navigation.addWidget(self.sections)
+        root.addWidget(rail)
+
+        content = QVBoxLayout()
+        content.setContentsMargins(40, 24, 30, 20)
+        content.setSpacing(12)
         self.pages = QStackedWidget()
         content.addWidget(self.pages, stretch=1)
-        root.addLayout(content, stretch=1)
+        root.addLayout(content, 1)
         self.sections.currentRowChanged.connect(self.pages.setCurrentIndex)
 
         self.overview = OverviewPage()
         self.pause = self.overview.pause
-        self.add_section("Overview", self.overview, "当前状态与今天的完成情况")
+        overview_scroll = QScrollArea()
+        overview_scroll.setWidgetResizable(True)
+        overview_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        overview_scroll.setWidget(self.overview)
+        self.add_section("Overview", overview_scroll, title="该休息一下了", fill=True)
 
         preferences = QVBoxLayout()
-        preferences.setSpacing(12)
-        self.start_in_tray = QCheckBox("启动 Luma 时收起到托盘")
+        preferences.setSpacing(14)
+        self.start_in_tray = ToggleSwitch("启动 Luma 时收起到托盘")
         self.start_in_tray.toggled.connect(self.start_in_tray_changed.emit)
-        preferences.addWidget(self.start_in_tray)
-        self.start_on_login = QCheckBox("登录 Windows 后自动启动 Luma")
+        self.start_on_login = ToggleSwitch("登录 Windows 后自动启动 Luma")
         self.start_on_login.toggled.connect(self.start_on_login_changed.emit)
-        preferences.addWidget(self.start_on_login)
+        for switch in (self.start_in_tray, self.start_on_login):
+            row = QHBoxLayout()
+            row.addWidget(QLabel(switch.accessibleName()), stretch=1)
+            row.addWidget(switch)
+            preferences.addLayout(row)
+        self.tray_hint = QLabel()
+        self.tray_hint.setWordWrap(True)
+        self.tray_hint.setProperty("role", "caption")
+        preferences.addWidget(self.tray_hint)
+        quit_button = QPushButton("退出 Luma")
+        quit_button.clicked.connect(self.exit_requested.emit)
+        preferences.addWidget(quit_button, alignment=Qt.AlignmentFlag.AlignLeft)
         self.settings_page = card(preferences, max_width=560)
         self.add_section("Settings", self.settings_page, "启动方式与系统集成")
 
-        footer = QHBoxLayout()
-        footer.setSpacing(12)
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
-        self.status.setProperty("role", "caption")
-        footer.addWidget(self.status, stretch=1)
-        quit_button = QPushButton("退出 Luma")
-        quit_button.setProperty("role", "ghost")
-        quit_button.clicked.connect(self.exit_requested.emit)
-        footer.addWidget(quit_button)
-        root.addLayout(footer)
+        self.status.setProperty("role", "alert")
+        self.status.hide()
+        content.addWidget(self.status)
 
         self.sections.setCurrentRow(0)
+        self.setFocus()
 
     def add_section(
         self, name: str, page: QWidget, description: str = "", *, index: int | None = None,
-        fill: bool = False,
+        fill: bool = False, title: str | None = None,
     ) -> None:
-        section = Page(name, description)
+        section = Page(title or name, description)
         if fill:
             section.body.addWidget(page)
         else:
@@ -107,7 +110,7 @@ class MainWindow(QWidget):
                 else self.pages.indexOf(self._settings_section)
             )
         self.pages.insertWidget(index, section)
-        self.sections.insertItem(index, name)
+        self.sections.insertItem(index, QListWidgetItem(section_icon(name), name))
         if name == "Settings":
             self._settings_section = section
 
@@ -118,6 +121,10 @@ class MainWindow(QWidget):
             self.show()
         self.raise_()
         self.activateWindow()
+
+    def set_status(self, message: str) -> None:
+        self.status.setText(message)
+        self.status.setVisible(bool(message))
 
     def set_start_in_tray(self, enabled: bool) -> None:
         self.start_in_tray.blockSignals(True)

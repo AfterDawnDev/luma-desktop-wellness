@@ -2,7 +2,7 @@ from unittest import TestCase
 
 from PySide6.QtWidgets import QApplication
 
-from luma_desktop.ui.overview_page import ROWS, OverviewPage
+from luma_desktop.ui.overview_page import OverviewPage
 
 _APP = None
 
@@ -18,13 +18,19 @@ class OverviewPageTests(TestCase):
         qt_app()
         page = OverviewPage()
         try:
-            self.assertEqual({page.value(key) for key, _ in ROWS}, {"—"})
-            page.present("色温 4500 K", "12 分钟", "30 分钟", "已停用", "休息 2 次")
+            keys = ("display", "rest", "water", "activity", "today")
+            self.assertEqual({page.value(key) for key in keys}, {"—"})
+            page.present(
+                "色温 4500 K", "12 分钟", "30 分钟", "已停用",
+                rests=2, drinks=3, goal=8, moves=1, history_issue="记录暂不可读",
+            )
             self.assertEqual(page.value("display"), "色温 4500 K")
             self.assertEqual(page.value("rest"), "12 分钟")
             self.assertEqual(page.value("water"), "30 分钟")
             self.assertEqual(page.value("activity"), "已停用")
-            self.assertEqual(page.value("today"), "休息 2 次")
+            self.assertEqual(page.value("today"), "休息 2 次  ·  喝水 3/8 次  ·  活动 1 次")
+            self.assertEqual(page._records["Hydration"][1].accessibleName(), "3/8 次")
+            self.assertEqual(page.history_status.text(), "记录暂不可读")
         finally:
             page.deleteLater()
 
@@ -47,5 +53,14 @@ class OverviewPageTests(TestCase):
         page = OverviewPage()
         try:
             self.assertFalse(page.pause.isChecked())
+            seen = []
+            page.pause.toggled.connect(seen.append)
+            page.set_paused(True)
+            self.assertTrue(page.pause.isChecked())
+            self.assertEqual(page.pause.text(), "恢复提醒")
+            self.assertEqual(seen, [])
+            page.pause.click()
+            self.assertEqual(page.pause.text(), "暂停提醒")
+            self.assertEqual(seen, [False])
         finally:
             page.deleteLater()

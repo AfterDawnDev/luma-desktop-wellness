@@ -69,17 +69,17 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         base_status = "关闭或最小化窗口后，Luma 会继续留在任务栏右下角的托盘。"
     else:
         base_status = "当前找不到系统托盘。关闭窗口会退出 Luma。"
+    window.tray_hint.setText(base_status)
 
     writable = True
     try:
         settings = store.initialize()
-        window.status.setText(base_status)
     except (OSError, SettingsError):
         log.warning("Could not open Luma settings", exc_info=True)
         settings = Settings()
         writable = False
         window.start_in_tray.setEnabled(False)
-        window.status.setText(f"无法读取配置，正在使用默认设置。原文件保留在\n{paths.settings}")
+        window.set_status(f"无法读取配置，正在使用默认设置。原文件保留在\n{paths.settings}")
     window.set_start_in_tray(settings.start_in_tray)
     startup = StartupEntry()
     if not startup.supported:
@@ -91,7 +91,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         except OSError:
             log.warning("Could not reconcile the start-on-login entry", exc_info=True)
             window.start_on_login.setEnabled(False)
-            window.status.setText("无法写入开机启动项，请检查系统权限。")
+            window.set_status("无法写入开机启动项，请检查系统权限。")
     window.set_start_on_login(settings.start_on_login and startup.supported)
     controls = ReminderSettings(settings.reminders)
     window.add_section("Break", controls.break_page, "工作与休息的节奏")
@@ -107,7 +107,9 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     window.add_section("Display", display_page, "色温与软件调暗", index=1, fill=True)
 
     def show_display_summary(summary: str) -> None:
-        tray.color.setChecked(display_page.enabled.isChecked())
+        enabled = display_page.enabled.isChecked()
+        tray.color.setChecked(enabled)
+        window.overview.set_color(enabled)
         reminders.display_status(summary)
 
     display = DisplayRuntime(app, display_page, paths, settings.display, show_display_summary)
@@ -121,14 +123,14 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         try:
             store.save(updated)
         except SettingsError as error:
-            window.status.setText(str(error))
+            window.set_status(str(error))
             return False
         except OSError:
             log.warning("Could not save Luma preferences", exc_info=True)
-            window.status.setText("无法保存设置，请检查配置文件和目录的写入权限。")
+            window.set_status("无法保存设置，请检查配置文件和目录的写入权限。")
             return False
         settings = updated
-        window.status.setText(base_status)
+        window.set_status("")
         return True
 
     def save_start_preference(enabled: bool) -> None:
@@ -144,7 +146,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         except OSError:
             log.warning("Could not update the start-on-login entry", exc_info=True)
             window.set_start_on_login(settings.start_on_login)
-            window.status.setText("无法修改开机启动项，请检查系统权限。")
+            window.set_status("无法修改开机启动项，请检查系统权限。")
             return
         if not save_preferences(replace(settings, start_on_login=enabled)):
             window.set_start_on_login(settings.start_on_login)
@@ -174,7 +176,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         try:
             proposed = display_page.values()
         except ValueError as error:
-            window.status.setText(str(error))
+            window.set_status(str(error))
             return
         if save_preferences(replace(settings, display=proposed)):
             display.commit(proposed)

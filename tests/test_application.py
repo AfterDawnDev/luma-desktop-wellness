@@ -68,7 +68,11 @@ class DesktopApplicationTests(TestCase):
                     window.start_in_tray.setChecked(True)
                     window.hide()
                     child.finished.connect(lambda code, status: child_finished(window, code, status))
-                    child.start(sys.executable, ["-B", "-m", "luma_desktop"])
+                    child.start(sys.executable, ["-B", "-c", (
+                        "import runpy; from unittest.mock import patch; "
+                        "patch('luma_desktop.core.application.StartupEntry').start(); "
+                        "runpy.run_module('luma_desktop', run_name='__main__')"
+                    )])
                 except Exception as error:
                     failures.append(error)
                     self.app.quit()
@@ -87,7 +91,10 @@ class DesktopApplicationTests(TestCase):
             watchdog.start(8000)
             QTimer.singleShot(0, start_again)
             try:
-                with patch("luma_desktop.core.application._tray_available", return_value=True):
+                with (
+                    patch("luma_desktop.core.application._tray_available", return_value=True),
+                    patch("luma_desktop.core.application.StartupEntry"),
+                ):
                     self.assertEqual(run_application(self.app, paths), 0)
             finally:
                 watchdog.stop()
