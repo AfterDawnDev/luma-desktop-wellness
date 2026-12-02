@@ -1,19 +1,17 @@
-"""An editable daily colour curve with four vertically draggable targets."""
+"""Five evenly spaced temperature controls for the daily stages."""
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-from luma_desktop.display.schedule import GUANGDONG_SCHEDULE, STAGE_NAMES, Schedule, kelvin_at_minute
+from luma_desktop.display.schedule import GUANGDONG_SCHEDULE, STAGE_NAMES, Schedule
 from luma_desktop.ui.theme import ACCENT, CARD, MUTED, TEXT
 
 
 _WARM, _COOL, _STEP = 2500, 6500, 50
-_MINUTES = 24 * 60
 
 
 class ColorCurve(QWidget):
-    target_changed = Signal(int, int)
     edit_finished = Signal()
 
     def __init__(self) -> None:
@@ -23,7 +21,7 @@ class ColorCurve(QWidget):
         self._selected = 0
         self._dragging = False
         self._changed_in_drag = False
-        self.setMinimumHeight(188)
+        self.setMinimumHeight(194)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setToolTip("上下拖动圆点改变色温。用左右键切换时段，上下键调节。")
         self._describe_selection()
@@ -31,25 +29,32 @@ class ColorCurve(QWidget):
     def sizeHint(self) -> QSize:
         return QSize(510, 196)
 
-    def set_profile(self, schedule: Schedule, minimum: int, maximum: int) -> None:
+    @property
+    def schedule(self) -> Schedule:
+        return self._schedule
+
+    def set_schedule(self, schedule: Schedule) -> None:
         self._schedule = schedule
+        self._describe_selection()
+        self.update()
+
+    def set_limits(self, minimum: int, maximum: int) -> None:
         self._limits = (minimum, maximum)
         self._describe_selection()
         self.update()
 
     def _area(self) -> QRectF:
-        return QRectF(self.rect()).adjusted(58, 14, -15, -32)
+        return QRectF(self.rect()).adjusted(54, 10, -12, -64)
 
-    def _point(self, minute: int, kelvin: int, area: QRectF) -> QPointF:
-        effective = min(self._limits[1], max(self._limits[0], kelvin))
-        return QPointF(
-            area.left() + minute * area.width() / _MINUTES,
-            area.top() + (effective - _WARM) * area.height() / (_COOL - _WARM),
-        )
+    def _temperature(self, index: int) -> int:
+        kelvin = self._schedule[index][2]
+        return min(self._limits[1], max(self._limits[0], kelvin))
 
     def _handle(self, index: int, area: QRectF) -> QPointF:
-        _, end, kelvin = self._schedule[index]
-        return self._point(end, kelvin, area)
+        return QPointF(
+            area.left() + (index + 0.5) * area.width() / len(STAGE_NAMES),
+            area.top() + (self._temperature(index) - _WARM) * area.height() / (_COOL - _WARM),
+        )
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
@@ -66,27 +71,28 @@ class ColorCurve(QWidget):
 
         for kelvin in range(_WARM, _COOL + 1, 1000):
             y = area.top() + (kelvin - _WARM) * area.height() / (_COOL - _WARM)
-            painter.setPen(QPen(QColor("#99796044"), 1))
+            painter.setPen(QPen(QColor("#40796044"), 1))
             painter.drawLine(QPointF(area.left(), y), QPointF(area.right(), y))
             painter.setPen(QColor(MUTED))
             label = QRectF(0, y - 9, area.left() - 8, 18)
             painter.drawText(label, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                              f"{kelvin} K")
 
-        for minute in range(0, _MINUTES + 1, 6 * 60):
-            x = area.left() + minute * area.width() / _MINUTES
-            label = QRectF(min(x - 23, self.width() - 46), area.bottom() + 6, 46, 18)
-            painter.drawText(label, Qt.AlignmentFlag.AlignCenter, f"{minute // 60:02d}:00")
+        points = [self._handle(index, area) for index in range(len(STAGE_NAMES))]
+        guide = QPen(QColor("#55796044"), 1, Qt.PenStyle.DashLine)
+        painter.setPen(guide)
+        for point in points:
+            painter.drawLine(QPointF(point.x(), area.top() + 3),
+                             QPointF(point.x(), area.bottom() - 3))
 
-        path = QPainterPath()
-        boundaries = {time for stage in self._schedule for time in stage[:2]}
-        samples = sorted(boundaries | set(range(0, _MINUTES + 1, 6)))
-        for minute in samples:
-            point = self._point(minute, kelvin_at_minute(minute, self._schedule), area)
-            if minute:
-                path.lineTo(point)
-            else:
-                path.moveTo(point)
+        path = QPainterPath(points[0])
+        for start, end in zip(points, points[1:]):
+            distance = (end.x() - start.x()) / 3
+            path.cubicTo(
+                QPointF(start.x() + distance, start.y()),
+                QPointF(end.x() - distance, end.y()),
+                end,
+            )
         line = QLinearGradient(area.topLeft(), area.bottomLeft())
         line.setColorAt(0, QColor(ACCENT))
         line.setColorAt(.45, QColor("#B86D16"))
@@ -94,8 +100,7 @@ class ColorCurve(QWidget):
         painter.setPen(QPen(QBrush(line), 2.5))
         painter.drawPath(path)
 
-        for index in range(len(self._schedule)):
-            center = self._handle(index, area)
+        for index, (name, center) in enumerate(zip(STAGE_NAMES, points)):
             selected = index == self._selected and self.hasFocus()
             if selected:
                 painter.setPen(Qt.PenStyle.NoPen)
@@ -105,18 +110,14 @@ class ColorCurve(QWidget):
             painter.setBrush(QColor(CARD))
             painter.drawEllipse(center, 7, 7)
 
-        if self._dragging or self.hasFocus():
-            point = self._handle(self._selected, area)
-            _, _, kelvin = self._schedule[self._selected]
-            label = QRectF(
-                min(area.right() - 72, max(area.left(), point.x() - 36)),
-                max(area.top() + 2, point.y() - 34), 72, 20,
-            )
-            painter.setBrush(QColor(CARD))
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawRoundedRect(label, 7, 7)
+            painter.setBrush(QColor("#FAD5AF" if selected else "#FCF0E3"))
+            value = QRectF(center.x() - 32, area.bottom() + 28, 64, 24)
+            painter.drawRoundedRect(value, 10, 10)
             painter.setPen(QColor(TEXT))
-            painter.drawText(label, Qt.AlignmentFlag.AlignCenter, f"{kelvin} K")
+            label = QRectF(center.x() - 36, area.bottom() + 5, 72, 21)
+            painter.drawText(label, Qt.AlignmentFlag.AlignCenter, name)
+            painter.drawText(value, Qt.AlignmentFlag.AlignCenter, f"{self._temperature(index)} K")
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
@@ -162,7 +163,7 @@ class ColorCurve(QWidget):
             self._describe_selection()
             self.update()
         elif key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
-            _, _, current = self._schedule[self._selected]
+            current = self._temperature(self._selected)
             shift = -_STEP if key == Qt.Key.Key_Up else _STEP
             if self._set_target(current + shift):
                 self.edit_finished.emit()
@@ -178,10 +179,9 @@ class ColorCurve(QWidget):
         stages[self._selected] = start, end, kelvin
         self._schedule = tuple(stages)
         self._describe_selection()
-        self.target_changed.emit(self._selected, kelvin)
         self.update()
         return True
 
     def _describe_selection(self) -> None:
         stage = STAGE_NAMES[self._selected]
-        self.setAccessibleName(f"作息色温曲线，{stage} {self._schedule[self._selected][2]} K")
+        self.setAccessibleName(f"作息色温曲线，{stage} {self._temperature(self._selected)} K")

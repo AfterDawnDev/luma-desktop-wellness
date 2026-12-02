@@ -59,3 +59,10 @@ Reusable warnings about mistakes that are easy to repeat.
 - Avoidance: Put the heading block in its own widget, add content with `alignment=Qt.AlignmentFlag.AlignTop`, and let a trailing `addStretch()` absorb the slack. Give pages that must fill height a `fill=True` flag instead of relying on size policies.
 - Reflection: When sizes are right but positions are wrong, print `item.geometry()` for every layout item instead of adjusting paddings by guesswork.
 - Source: 2026-12-01 interface rework; fixed in `ui/page.py` and `MainWindow.add_section`.
+
+## 2026-12-02 - Separate stage controls from clock time
+
+- Status: active
+- Pitfall: Positioning colour controls by the backend clock made their spacing irregular and produced long flat stretches in the editor.
+- Avoidance: Use evenly spaced stage controls when users adjust values by category. Reserve the clock scale for actual timeline views, and keep the schedule calculation in the backend.
+- Source: Five-stage revision of `ui/color_curve.py` and `display/schedule.py`.

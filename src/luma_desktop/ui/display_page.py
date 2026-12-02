@@ -1,12 +1,12 @@
 """Controls for opt-in colour temperature and independent software dimming."""
 
-from PySide6.QtCore import QSignalBlocker, QTime, QTimer, Qt, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QButtonGroup, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
-    QPushButton, QScrollArea, QSlider, QSpinBox, QTimeEdit, QVBoxLayout, QWidget,
+    QButtonGroup, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QPushButton, QScrollArea, QSlider, QVBoxLayout, QWidget,
 )
 
-from luma_desktop.display.schedule import GUANGDONG_SCHEDULE, STAGE_NAMES, Schedule, validate_schedule
+from luma_desktop.display.schedule import GUANGDONG_SCHEDULE
 from luma_desktop.storage.preferences import DisplayPreferences
 from luma_desktop.ui.color_curve import ColorCurve
 from luma_desktop.ui.controls import ToggleSwitch
@@ -33,7 +33,6 @@ class DisplayPage(QWidget):
         outer.setSpacing(12)
 
         scroll = QScrollArea()
-        self._scroll = scroll
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -135,64 +134,17 @@ class DisplayPage(QWidget):
         heading = QLabel("作息色温曲线")
         heading.setProperty("role", "section")
         header.addWidget(heading, stretch=1)
-        details = QPushButton("编辑时段")
-        details.setCheckable(True)
-        header.addWidget(details)
-        reset = QPushButton("恢复广东预设")
+        reset = QPushButton("恢复默认")
         reset.clicked.connect(self._reset_schedule)
         header.addWidget(reset)
         layout.addLayout(header)
         self._curve = ColorCurve()
-        self._curve.target_changed.connect(self._curve_moved)
         self._curve.edit_finished.connect(self._mark_changed)
         layout.addWidget(self._curve)
-        targets = QHBoxLayout()
-        self._stage_labels = []
-        for name in STAGE_NAMES:
-            label = QLabel()
-            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            label.setProperty("role", "temperatureChip")
-            label.setAccessibleName(name)
-            self._stage_labels.append(label)
-            targets.addWidget(label, stretch=1)
-        layout.addLayout(targets)
-
-        hint = QLabel("向上拖更暖，向下拖更冷。也可编辑时段和数值。")
+        hint = QLabel("拖动圆点调节色温。向上更暖，向下更冷。")
         hint.setProperty("role", "caption")
         hint.setWordWrap(True)
         layout.addWidget(hint)
-        editor = QWidget()
-        table = QGridLayout(editor)
-        table.setContentsMargins(0, 0, 0, 0)
-        table.setHorizontalSpacing(12)
-        table.setVerticalSpacing(8)
-        for column, title in enumerate(("时段", "渐变开始", "渐变结束", "目标色温")):
-            table.addWidget(QLabel(title), 0, column)
-        self._stages = []
-        for row, name in enumerate(STAGE_NAMES, start=1):
-            table.addWidget(QLabel(name), row, 0)
-            start, end = QTimeEdit(), QTimeEdit()
-            for column, control, field in ((1, start, "开始"), (2, end, "结束")):
-                control.setDisplayFormat("HH:mm")
-                control.setAccessibleName(name + field)
-                control.timeChanged.connect(self._mark_changed)
-                table.addWidget(control, row, column)
-            target = QSpinBox()
-            target.setRange(2500, 6500)
-            target.setSingleStep(50)
-            target.setSuffix(" K")
-            target.setAccessibleName(name + "目标色温")
-            target.valueChanged.connect(self._mark_changed)
-            table.addWidget(target, row, 3)
-            self._stages.append((start, end, target))
-        def show_editor(expanded: bool) -> None:
-            editor.setVisible(expanded)
-            if expanded:
-                QTimer.singleShot(0, editor, lambda: self._scroll.ensureWidgetVisible(editor))
-
-        details.toggled.connect(show_editor)
-        editor.hide()
-        layout.addWidget(editor)
         return card(layout, max_width=620)
 
     def set_summary(self, summary: str) -> None:
@@ -201,42 +153,13 @@ class DisplayPage(QWidget):
             summary = f"当前色温  {kelvin}"
         self._current.setText(summary)
 
-    def _schedule_values(self) -> Schedule:
-        return tuple((
-            start.time().msecsSinceStartOfDay() // 60_000,
-            end.time().msecsSinceStartOfDay() // 60_000,
-            target.value(),
-        ) for start, end, target in self._stages)
-
-    def _sync_curve(self) -> None:
-        schedule = self._schedule_values()
+    def _sync_curve_limits(self) -> None:
         minimum, maximum = self._minimum.value(), self._maximum.value()
-        try:
-            validate_schedule(schedule)
-        except ValueError:
-            return
         if minimum <= maximum:
-            self._curve.set_profile(schedule, minimum, maximum)
-        for name, label, (_, _, target) in zip(STAGE_NAMES, self._stage_labels, schedule):
-            label.setText(f"{name}  {target} K")
-
-    def _curve_moved(self, index: int, kelvin: int) -> None:
-        target = self._stages[index][2]
-        with QSignalBlocker(target):
-            target.setValue(kelvin)
-        self._stage_labels[index].setText(f"{STAGE_NAMES[index]}  {kelvin} K")
-        self.set_dirty(True)
-
-    def _load_schedule(self, schedule: Schedule) -> None:
-        for (start, end, target), (first, last, kelvin) in zip(self._stages, schedule):
-            with QSignalBlocker(start), QSignalBlocker(end), QSignalBlocker(target):
-                start.setTime(QTime(*divmod(first, 60)))
-                end.setTime(QTime(*divmod(last, 60)))
-                target.setValue(kelvin)
-        self._sync_curve()
+            self._curve.set_limits(minimum, maximum)
 
     def _reset_schedule(self) -> None:
-        self._load_schedule(GUANGDONG_SCHEDULE)
+        self._curve.set_schedule(GUANGDONG_SCHEDULE)
         self._mark_changed()
 
     def _mode_changed(self, checked: bool) -> None:
@@ -288,7 +211,7 @@ class DisplayPage(QWidget):
     def _mark_changed(self) -> None:
         if self._loading:
             return
-        self._sync_curve()
+        self._sync_curve_limits()
         self.set_dirty(True)
         self.changed.emit()
 
@@ -319,7 +242,8 @@ class DisplayPage(QWidget):
                 "" if preferences.longitude is None else str(preferences.longitude),
             )
             self._dim.setValue(preferences.dim_percent)
-            self._load_schedule(preferences.schedule)
+            self._curve.set_schedule(preferences.schedule)
+            self._sync_curve_limits()
             self._update_mode_fields()
             self._sync_labels()
         finally:
@@ -336,7 +260,7 @@ class DisplayPage(QWidget):
                 raise ValueError("经纬度请填写数字。") from error
         schedule = self._baseline.schedule
         if self.work_time.isChecked():
-            schedule = self._schedule_values()
+            schedule = self._curve.schedule
         preferences = DisplayPreferences(
             self._kelvin.value(), self._minimum.value(), self._maximum.value(),
             self.automatic.isChecked(), latitude, longitude, self._dim.value(),

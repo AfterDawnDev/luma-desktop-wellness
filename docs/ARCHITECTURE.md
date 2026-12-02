@@ -32,7 +32,7 @@ HDR、高级色彩、身份无法核验和镜像显示路径都可能导致 Luma
 
 自动色温用手动填写的坐标离线估算日出日落。极昼或极夜下无可计算的日出日落时，使用保存的手动色温。[NOAA 日出日落计算](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)
 
-「随系统时间」按本地时钟计算四段渐变，初始值见[广东作息预设](design/reminder-voice-and-color.md#按本地作息渐变色温)。`display/schedule.py` 同时供显示后端和 `ui/color_curve.py` 绘图。四个目标点位于渐变结束时间，向上拖降低开尔文值，向下拖提高。追赶时钟变化后的目标时，每秒最多变化 50 K，达到当前目标后按分钟取样。
+「随系统时间」按本地时钟计算五段渐变，初始值见[作息预设](design/reminder-voice-and-color.md#按本地作息渐变色温)。`display/schedule.py` 负责钟点、后台渐变和旧配置迁移。`ui/color_curve.py` 用五个等距节点编辑各段目标色温，向上拖降低开尔文值，向下拖提高。追赶时钟变化后的目标时，每秒最多变化 50 K，达到当前目标后按分钟取样。
 
 ## 验证范围
 

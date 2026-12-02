@@ -5,6 +5,8 @@ import json
 from math import isfinite
 from pathlib import Path
 
+from luma_desktop.display.schedule import upgrade_schedule
+
 from .atomic import write_json
 from .preferences import DisplayPreferences, ReminderPreferences
 
@@ -95,7 +97,10 @@ class SettingsStore:
                 schedule = known["schedule"]
                 if not isinstance(schedule, list) or not all(isinstance(stage, list) for stage in schedule):
                     raise SettingsError("作息色温的时间或温度格式无效。")
-                known["schedule"] = tuple(tuple(stage) for stage in schedule)
+                try:
+                    known["schedule"] = upgrade_schedule(tuple(tuple(stage) for stage in schedule))
+                except ValueError as error:
+                    raise SettingsError(str(error)) from error
             sections[key] = model(**known)
         settings = Settings(
             start_in_tray=data.get("start_in_tray", False),

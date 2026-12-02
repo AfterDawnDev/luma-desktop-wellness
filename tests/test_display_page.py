@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton, QTimeEdit
 
 from luma_desktop.core.display_runtime import DisplayRuntime
 from luma_desktop.display.gamma import Monitor, warmer
@@ -120,13 +120,12 @@ class DisplayPageTests(TestCase):
         self.assertFalse(self.page.automatic.isChecked())
         self.assertTrue(self.page._latitude.isHidden())
         self.assertEqual(self.page.values().schedule, GUANGDONG_SCHEDULE)
-        start, end, target = self.page._stages[0]
-        target.setValue(5400)
-        self.assertEqual(self.page.values().schedule[0][2], 5400)
-        end.setTime(start.time())
-        with self.assertRaises(ValueError):
-            self.page.values()
-        self.page._reset_schedule()
+        self.assertEqual(self.page.findChildren(QTimeEdit), [])
+        reset = next(button for button in self.page.findChildren(QPushButton)
+                     if button.text() == "恢复默认")
+        QTest.keyClick(self.page._curve, Qt.Key.Key_Down)
+        self.assertEqual(self.page.values().schedule[0][2], 5250)
+        reset.click()
         self.assertEqual(self.page.values().schedule, GUANGDONG_SCHEDULE)
 
     def test_curve_drag_warms_the_target_without_moving_time_and_previews_once(self):
@@ -136,6 +135,9 @@ class DisplayPageTests(TestCase):
         qt_app().processEvents()
         curve = self.page._curve
         center = curve._handle(0, curve._area()).toPoint()
+        positions = [curve._handle(i, curve._area()).x() for i in range(5)]
+        for left, right in zip(positions, positions[1:]):
+            self.assertAlmostEqual(right - left, curve._area().width() / 5)
         seen = []
         self.page.changed.connect(lambda: seen.append(self.page.values().schedule))
         QTest.mousePress(curve, Qt.MouseButton.LeftButton, pos=center)

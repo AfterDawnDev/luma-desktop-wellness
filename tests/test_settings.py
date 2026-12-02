@@ -75,6 +75,27 @@ class SettingsTests(TestCase):
                 preferences = self.store.load().display
                 self.assertEqual((preferences.automatic, preferences.work_time), mode)
 
+    def test_migrates_four_color_temperatures_and_adds_afternoon(self):
+        self.store.initialize()
+        previous = {
+            "schema_version": 1,
+            "display": {
+                "work_time": True,
+                "schedule": [
+                    [420, 510, 5400], [630, 690, 4300], [1050, 1140, 3250], [1230, 1320, 4050],
+                ],
+            },
+        }
+        self.path.write_text(json.dumps(previous), encoding="utf-8")
+        settings = self.store.load()
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), previous)
+        self.assertEqual(tuple(stage[2] for stage in settings.display.schedule),
+                         (5400, 4300, 3775, 3250, 4050))
+        self.assertEqual(tuple(stage[:2] for stage in settings.display.schedule),
+                         tuple(stage[:2] for stage in GUANGDONG_SCHEDULE))
+        self.store.save(settings)
+        self.assertEqual(self.store.load(), settings)
+
     def test_invalid_files_are_preserved(self):
         self.path.parent.mkdir()
         for content in (
@@ -84,6 +105,7 @@ class SettingsTests(TestCase):
             b'{"schema_version":1,"start_in_tray":"yes"}',
             b'{"schema_version":1,"start_on_login":"yes"}',
             b'{"schema_version":1,"display":{"schedule":[true]}}',
+            b'{"schema_version":1,"display":{"schedule":[[1],[],[],[]]}}',
             b'{"schema_version":true}',
             b'{"schema_version":1,"extra":1e400}',
             b'{"schema_version":1,"extra":' + b"1" * 4500 + b"}",

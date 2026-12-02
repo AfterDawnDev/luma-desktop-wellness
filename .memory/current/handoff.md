@@ -5,3 +5,5 @@
 提醒由 `core/reminder_runtime.py` 根据 `reminders/scheduler.py` 的快照驱动，旧版 Activity 类型仅保留给历史数据。色温计算在 `display/schedule.py`，`core/display_runtime.py` 负责时间变化、渐变与应用。配置通过 `storage/settings.py` 原子写入。用户要求不申请额外重启权限，后台启动预检显示命名管道被拒绝。下一步是真实桌面验收，语音接入和默认间隔另待实施确认。UI 改版和第五阶段入口见[归档](../archive/2026-12-02-scheme-a-ui/handoff.md)。
 
 没有保存模式的新配置默认选择「随系统时间」，旧配置的已保存模式优先。已实现[四张橘白猫设计参考](../../docs/design/cat-companion/README.md)对应的视觉更新。`ui/color_curve.py` 有四个可编辑温度点，时间位置固定，向上变暖、向下变冷。曲线使用真实作息计算，松手触发一次预览，「编辑时段」保留时间和数值编辑。71 项离屏测试通过，单实例测试仍需 Windows 本地命名管道权限。
+
+其后按用户反馈简化为[五段等距控件](../../docs/design/cat-companion/README.md)。图中隐藏时钟刻度和时段编辑，后台使用本地时间渐变。旧方案的四段温度按名字迁移，并补入中午与傍晚的中间值作为下午。默认已在 20 点进入夜间 3500 K。72 项离屏测试通过。
