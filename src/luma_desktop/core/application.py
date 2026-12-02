@@ -103,7 +103,8 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     window.add_section("Insights", insights, "今天与最近七天的完成情况", fill=True)
     reminders.history_changed = insights.refresh
     display_page = DisplayPage(settings.display)
-    window.add_section("Display", display_page, "按一天的节奏，慢慢调节屏幕色温。", index=1, fill=True)
+    window.add_section("Display", display_page, index=1, fill=True)
+    window.set_dim_level(settings.display.dim_percent)
 
     def show_display_summary(summary: str) -> None:
         enabled = display_page.enabled.isChecked()
@@ -112,7 +113,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         display_page.set_summary(summary)
         reminders.display_status(summary)
 
-    display = DisplayRuntime(app, display_page, paths, settings.display, show_display_summary)
+    display = DisplayRuntime(app, display_page, window.dim_enabled, paths, settings.display, show_display_summary)
     tray.color.toggled.connect(display_page.enabled.setChecked)
     display_page.enabled.toggled.connect(tray.color.setChecked)
     window.overview.color.toggled.connect(display_page.enabled.setChecked)
@@ -165,36 +166,25 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         page.setEnabled(writable)
         page.save_requested.connect(lambda page=page: save_reminders(page))
 
-    def preview_display() -> None:
-        try:
-            proposed = display_page.values()
-        except ValueError:
-            return
-        display.preview(proposed)
-
-    def save_display() -> None:
-        try:
-            proposed = display_page.values()
-        except ValueError as error:
-            window.set_status(str(error))
+    def save_display(proposed) -> None:
+        if proposed == settings.display:
             return
         if save_preferences(replace(settings, display=proposed)):
-            display.commit(proposed)
-            display_page.load(proposed)
-
-    def cancel_display() -> None:
+            display.configure(proposed)
         display_page.load(settings.display)
-        display.cancel_preview()
+        window.set_dim_level(settings.display.dim_percent)
 
     display_page.set_editable(writable)
-    display_page.enabled.setEnabled(writable)
-    display_page.dim_enabled.setEnabled(writable)
+    window.dim_enabled.setEnabled(writable)
+    window.dim_level.setEnabled(writable)
     window.overview.color.setEnabled(writable)
     tray.color.setEnabled(writable)
-    display_page.save_requested.connect(save_display)
-    display_page.cancel_requested.connect(cancel_display)
-    display_page.changed.connect(preview_display)
-    display_page.set_dirty(False)
+    display_page.changed.connect(lambda: save_display(
+        replace(display_page.values(), dim_percent=settings.display.dim_percent)
+    ))
+    window.dim_level_changed.connect(
+        lambda level: save_display(replace(settings.display, dim_percent=level))
+    )
 
     def reopen() -> None:
         window.show_front()

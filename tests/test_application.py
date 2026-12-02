@@ -2,16 +2,18 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, skipUnless
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, QTimer
-from PySide6.QtTest import QSignalSpy
+from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
+from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QApplication
 
-from luma_desktop.core.application import run_application
+from luma_desktop.core.application import _run_session, run_application
+from luma_desktop.display.schedule import GUANGDONG_SCHEDULE
 from luma_desktop.storage.paths import AppPaths
 from luma_desktop.storage.settings import Settings, SettingsStore
 from luma_desktop.ui.branding import app_icon
+from luma_desktop.ui.display_page import DisplayPage
 from luma_desktop.ui.window import MainWindow
 
 
@@ -33,6 +35,48 @@ class DesktopApplicationTests(TestCase):
 
         window.show_front()
         self.assertTrue(window.isVisible())
+
+    def test_display_edits_persist_independently_with_color_and_dimming_off(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = AppPaths(root / "config", root / "local")
+            store = SettingsStore(paths.settings)
+            previous_windows = set(self.app.topLevelWidgets())
+            errors = []
+
+            def edit_display():
+                try:
+                    window = next(
+                        widget for widget in self.app.topLevelWidgets()
+                        if isinstance(widget, MainWindow) and widget not in previous_windows
+                    )
+                    self.addCleanup(window.deleteLater)
+                    page = window.findChild(DisplayPage)
+                    QTest.keyClick(page._curve, Qt.Key.Key_Up)
+                    self.assertEqual(store.load().display.schedule[0][2], GUANGDONG_SCHEDULE[0][2] - 50)
+                    page._manual.click()
+                    page._kelvin.setValue(3900)
+                    self.assertFalse(store.load().display.work_time)
+                    self.assertEqual(store.load().display.manual_kelvin, 3900)
+                    window.dim_level.setValue(30)
+                    page._reset.click()
+                    saved = store.load().display
+                    self.assertTrue(saved.work_time)
+                    self.assertEqual(saved.schedule, GUANGDONG_SCHEDULE)
+                    self.assertEqual(saved.manual_kelvin, 3900)
+                    self.assertEqual(saved.dim_percent, 30)
+                    self.assertFalse(page.enabled.isChecked())
+                    self.assertFalse(window.dim_enabled.isChecked())
+                except Exception as error:
+                    errors.append(error)
+                finally:
+                    self.app.quit()
+
+            QTimer.singleShot(0, edit_display)
+            with patch("luma_desktop.core.application.StartupEntry"):
+                self.assertEqual(_run_session(self.app, paths, Mock()), 0)
+            if errors:
+                raise errors[0]
 
     @skipUnless(sys.platform == "win32", "The command-line application currently targets Windows")
     def test_second_launch_reopens_existing_window_and_exit_releases_lock(self):

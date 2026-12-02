@@ -2,11 +2,11 @@
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtGui import QCloseEvent, QIcon
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea,
-    QStackedWidget, QVBoxLayout, QWidget,
+    QSlider, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from luma_desktop.ui.branding import mascot
@@ -26,6 +26,7 @@ _NAVIGATION = {
 class MainWindow(QWidget):
     start_in_tray_changed = Signal(bool)
     start_on_login_changed = Signal(bool)
+    dim_level_changed = Signal(int)
     exit_requested = Signal()
 
     def __init__(self, icon: QIcon, can_hide: Callable[[], bool]) -> None:
@@ -91,8 +92,32 @@ class MainWindow(QWidget):
         quit_button = QPushButton("退出 Luma")
         quit_button.clicked.connect(self.exit_requested.emit)
         preferences.addWidget(quit_button, alignment=Qt.AlignmentFlag.AlignLeft)
-        self.settings_page = card(preferences, max_width=560)
-        self.add_section("Settings", self.settings_page, "启动方式与系统集成")
+        self.dim_enabled = ToggleSwitch("本次运行启用软件调暗")
+        self.dim_enabled.setToolTip("降低画面的视觉亮度，不改动显示器背光。")
+        dim_header = QHBoxLayout()
+        dim_header.addWidget(QLabel("软件调暗"), stretch=1)
+        dim_header.addWidget(self.dim_enabled)
+        dim_row = QHBoxLayout()
+        self.dim_level = QSlider(Qt.Orientation.Horizontal)
+        self.dim_level.setAccessibleName("软件调暗强度")
+        self.dim_level.setMinimumHeight(24)
+        self.dim_level.setRange(0, 60)
+        self.dim_level.setTracking(False)
+        dim_row.addWidget(self.dim_level, stretch=1)
+        self._dim_value = QLabel("0%")
+        self._dim_value.setMinimumWidth(44)
+        self._dim_value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self._dim_value.setProperty("role", "value")
+        dim_row.addWidget(self._dim_value)
+        self.dim_level.sliderMoved.connect(self._show_dim_level)
+        self.dim_level.valueChanged.connect(self._show_dim_level)
+        self.dim_level.valueChanged.connect(self.dim_level_changed.emit)
+        self.settings_page = QWidget()
+        settings_body = QVBoxLayout(self.settings_page)
+        settings_body.setContentsMargins(0, 0, 0, 0)
+        settings_body.addWidget(card(preferences, max_width=560))
+        settings_body.addWidget(card(dim_header, dim_row, max_width=560))
+        self.add_section("Settings", self.settings_page, "启动方式与显示偏好")
 
         self.status = QLabel()
         self.status.setWordWrap(True)
@@ -114,7 +139,7 @@ class MainWindow(QWidget):
             artwork = mascot("sleep", 164, 86)
         elif name == "Display":
             artwork = mascot("sleep", 108, 59)
-            title = title or "显示 · 屏幕色温"
+            title = title or "屏幕色温"
         section = Page(title or page_name, description, artwork)
         if fill:
             section.body.addWidget(page)
@@ -154,6 +179,14 @@ class MainWindow(QWidget):
         self.start_on_login.blockSignals(True)
         self.start_on_login.setChecked(enabled)
         self.start_on_login.blockSignals(False)
+
+    def _show_dim_level(self, value: int) -> None:
+        self._dim_value.setText(f"{value}%")
+
+    def set_dim_level(self, value: int) -> None:
+        with QSignalBlocker(self.dim_level):
+            self.dim_level.setValue(value)
+        self._show_dim_level(value)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._can_hide():

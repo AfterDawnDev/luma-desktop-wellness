@@ -19,7 +19,6 @@ class ColorCurve(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self._schedule = GUANGDONG_SCHEDULE
-        self._limits = (_WARM, _COOL)
         self._selected = 0
         self._dragging = False
         self._changed_in_drag = False
@@ -40,17 +39,11 @@ class ColorCurve(QWidget):
         self._describe_selection()
         self.update()
 
-    def set_limits(self, minimum: int, maximum: int) -> None:
-        self._limits = (minimum, maximum)
-        self._describe_selection()
-        self.update()
-
     def _area(self) -> QRectF:
         return QRectF(self.rect()).adjusted(53, 6, -8, -56)
 
     def _temperature(self, index: int) -> int:
-        kelvin = self._schedule[index][2]
-        return min(self._limits[1], max(self._limits[0], kelvin))
+        return self._schedule[index][2]
 
     @staticmethod
     def _y(kelvin: int, area: QRectF) -> float:
@@ -205,7 +198,7 @@ class ColorCurve(QWidget):
 
     def _set_target(self, kelvin: int) -> bool:
         start, end, current = self._schedule[self._selected]
-        kelvin = min(self._limits[1], max(self._limits[0], kelvin))
+        kelvin = min(_COOL, max(_WARM, kelvin))
         if current == kelvin:
             return False
         stages = list(self._schedule)
