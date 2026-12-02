@@ -42,18 +42,6 @@ class BreakPolicy:
 
 
 @dataclass(frozen=True)
-class ActivityPolicy:
-    """Stand-up and stretch prompts. Independent of breaks and hydration."""
-
-    enabled: bool = True
-    interval: timedelta = timedelta(minutes=50)
-
-    def __post_init__(self) -> None:
-        if self.interval <= timedelta(0):
-            raise ValueError("Activity interval must be positive")
-
-
-@dataclass(frozen=True)
 class HydrationPolicy:
     enabled: bool = True
     interval: timedelta = timedelta(minutes=45)

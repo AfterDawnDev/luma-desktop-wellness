@@ -94,9 +94,8 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
             window.set_status("无法写入开机启动项，请检查系统权限。")
     window.set_start_on_login(settings.start_on_login and startup.supported)
     controls = ReminderSettings(settings.reminders)
-    window.add_section("Break", controls.break_page, "工作与休息的节奏")
+    window.add_section("Break", controls.break_page, "让眼睛休息，也可以起身或伸展")
     window.add_section("Hydration", controls.water_page, "喝水提醒与提醒时段")
-    window.add_section("Activity", controls.activity_page, "久坐、起身与拉伸提示")
     reminders = ReminderRuntime(paths, settings.reminders, window, tray)
     insights = InsightsPage(
         reminders.weekly_totals, lambda: reminders.scheduler.water.daily_goal,
@@ -104,12 +103,13 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     window.add_section("Insights", insights, "今天与最近七天的完成情况", fill=True)
     reminders.history_changed = insights.refresh
     display_page = DisplayPage(settings.display)
-    window.add_section("Display", display_page, "色温与软件调暗", index=1, fill=True)
+    window.add_section("Display", display_page, "按一天的节奏，慢慢调节屏幕色温。", index=1, fill=True)
 
     def show_display_summary(summary: str) -> None:
         enabled = display_page.enabled.isChecked()
         tray.color.setChecked(enabled)
         window.overview.set_color(enabled)
+        display_page.set_summary(summary)
         reminders.display_status(summary)
 
     display = DisplayRuntime(app, display_page, paths, settings.display, show_display_summary)
@@ -161,7 +161,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
             controls.accepted(proposed)
             reminders.configure(proposed)
 
-    for page in (controls.break_page, controls.water_page, controls.activity_page):
+    for page in (controls.break_page, controls.water_page):
         page.setEnabled(writable)
         page.save_requested.connect(lambda page=page: save_reminders(page))
 
@@ -180,7 +180,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
             return
         if save_preferences(replace(settings, display=proposed)):
             display.commit(proposed)
-            display_page.set_dirty(False)
+            display_page.load(proposed)
 
     def cancel_display() -> None:
         display_page.load(settings.display)
@@ -207,7 +207,12 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     native_events = None
     if app.platformName() == "windows":
         window.winId()
-        native_events = WindowsEvents(reminders.system_event)
+
+        def notify_system_event(event: str) -> None:
+            reminders.system_event(event)
+            display.system_event(event)
+
+        native_events = WindowsEvents(notify_system_event)
         app.installNativeEventFilter(native_events)
     if not settings.start_in_tray or not can_hide():
         window.show_front()

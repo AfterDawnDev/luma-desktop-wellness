@@ -2,44 +2,15 @@
 
 from html import escape
 
-from PySide6.QtCore import QRectF, QSignalBlocker, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen
+from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QPushButton, QSpacerItem, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSpacerItem, QVBoxLayout, QWidget,
 )
 
 from luma_desktop.ui.controls import ToggleSwitch
 from luma_desktop.ui.icons import glyph
-from luma_desktop.ui.theme import ACCENT, ACTIVITY, CARD, RING, WATER
-
-
-class _RecordRing(QWidget):
-    def __init__(self, icon: str, accent: str) -> None:
-        super().__init__()
-        self.setFixedSize(68, 68)
-        self._symbol = glyph(icon, 26)
-        self._accent = QColor(accent)
-        self._arc = 0.0
-
-    def set_arc(self, fraction: float) -> None:
-        arc = min(1.0, max(0.0, fraction))
-        if self._arc != arc:
-            self._arc = arc
-            self.update()
-
-    def paintEvent(self, event) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        circle = QRectF(5, 5, self.width() - 10, self.height() - 10)
-        painter.setPen(QPen(QColor(RING), 7))
-        painter.drawEllipse(circle)
-        if self._arc:
-            pen = QPen(self._accent, 7)
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            painter.setPen(pen)
-            painter.drawArc(circle, 90 * 16, -round(360 * 16 * self._arc))
-        inset = (self.width() - 26) // 2
-        painter.drawPixmap(inset, inset, self._symbol)
+from luma_desktop.ui.theme import ACCENT, CARD, WATER
 
 
 def _label(text: str = "", role: str = "") -> QLabel:
@@ -95,7 +66,7 @@ class OverviewPage(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self._values = dict.fromkeys(("display", "rest", "water", "activity", "today"), "—")
+        self._values = dict.fromkeys(("display", "rest", "water", "today"), "—")
         self._times = {}
         self._records = {}
 
@@ -103,79 +74,93 @@ class OverviewPage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(self._upcoming())
-        layout.addSpacing(30)
+        layout.addSpacing(24)
         layout.addWidget(_label("今日记录", "section"))
         layout.addSpacing(14)
-        layout.addLayout(self._today())
+        layout.addWidget(self._today())
 
         self.history_status = _label(role="alert")
         self.history_status.setWordWrap(True)
         self.history_status.setTextFormat(Qt.TextFormat.PlainText)
         self.history_status.hide()
         layout.addWidget(self.history_status)
-        self._quick_gap = QSpacerItem(0, 49)
+        self._quick_gap = QSpacerItem(0, 24)
         layout.addItem(self._quick_gap)
         layout.addWidget(self._quick_actions())
         layout.addStretch()
 
     def _upcoming(self) -> QFrame:
         frame = _frame("upcoming")
-        frame.setMinimumHeight(142)
         layout = QHBoxLayout(frame)
-        layout.setContentsMargins(29, 25, 24, 22)
-        layout.setSpacing(24)
+        layout.setContentsMargins(14, 14, 15, 14)
+        layout.setSpacing(14)
         for key, title, icon in (
-            ("rest", "下次休息", "Break"),
+            ("rest", "休息", "Break"),
             ("water", "喝水", "Hydration"),
-            ("activity", "活动", "Activity"),
         ):
-            group = QHBoxLayout()
-            group.setSpacing(20)
+            group = _frame("breakFocus") if key == "rest" else QWidget()
+            row = QHBoxLayout(group)
+            row.setSpacing(12)
             if key == "rest":
-                group.addWidget(_mark(icon, 60, "breakMark", CARD))
+                row.setContentsMargins(12, 12, 16, 12)
+                row.addWidget(_mark(icon, 62, "breakMark", CARD))
             else:
-                layout.addWidget(_rule(74), alignment=Qt.AlignmentFlag.AlignVCenter)
+                row.setContentsMargins(0, 0, 0, 0)
+                layout.addWidget(_rule(46), alignment=Qt.AlignmentFlag.AlignVCenter)
+                row.addWidget(_mark(icon, 44, "waterMark", WATER))
             info = QVBoxLayout()
             info.setSpacing(2)
-            heading = QHBoxLayout()
-            heading.setSpacing(6)
-            if key != "rest":
-                heading.addWidget(_mark(icon, 28, "hintMark", ACCENT))
-            heading.addWidget(_label(title, "reminderLabel"))
-            heading.addStretch()
-            info.addLayout(heading)
+            info.addWidget(_label(title, "reminderLabel"))
             value = _label("—")
             value.setWordWrap(True)
             info.addWidget(value)
             self._times[key] = value
-            group.addLayout(info)
-            layout.addLayout(group, stretch=2 if key == "rest" else 1)
+            row.addLayout(info, stretch=1)
+            layout.addWidget(group, stretch=3 if key == "rest" else 2)
+        layout.addWidget(_rule(46), alignment=Qt.AlignmentFlag.AlignVCenter)
+        focus = QHBoxLayout()
+        focus.setSpacing(8)
+        focus.addWidget(_mark("Focus", 35, "focusMark", "#5F783E"))
+        self._focus = _label("继续专注", "reminderLabel")
+        self._focus.setMinimumWidth(78)
+        focus.addWidget(self._focus)
+        layout.addLayout(focus, stretch=1)
         return frame
 
-    def _today(self) -> QHBoxLayout:
-        layout = QHBoxLayout()
-        layout.setSpacing(24)
+    def _today(self) -> QFrame:
+        frame = _frame("recordStrip")
+        layout = QHBoxLayout(frame)
+        layout.setContentsMargins(18, 13, 18, 13)
+        layout.setSpacing(18)
         for icon, title, accent in (
-            ("Break", "休息", RING), ("Hydration", "喝水", WATER), ("Activity", "活动", ACTIVITY),
+            ("Break", "休息", ACCENT), ("Hydration", "喝水", WATER),
         ):
             if self._records:
-                layout.addWidget(_rule(54), alignment=Qt.AlignmentFlag.AlignVCenter)
+                layout.addWidget(_rule(62), alignment=Qt.AlignmentFlag.AlignVCenter)
+            column = QVBoxLayout()
+            column.setSpacing(7)
             group = QHBoxLayout()
-            group.setSpacing(16)
-            ring = _RecordRing(icon, accent)
-            group.addWidget(ring)
+            group.setSpacing(12)
+            role = "waterMark" if icon == "Hydration" else "recordBreak"
+            group.addWidget(_mark(icon, 43, role, accent))
             details = QVBoxLayout()
-            details.setSpacing(1)
-            details.addStretch()
+            details.setSpacing(0)
             details.addWidget(_label(title, "reminderLabel"))
             count = _label("—")
             details.addWidget(count)
-            details.addStretch()
-            group.addLayout(details)
-            group.addStretch()
-            layout.addLayout(group, stretch=1)
-            self._records[icon] = (ring, count)
-        return layout
+            group.addLayout(details, stretch=1)
+            column.addLayout(group)
+            if icon == "Hydration":
+                self._water_progress = QProgressBar()
+                self._water_progress.setProperty("role", "waterProgress")
+                self._water_progress.setTextVisible(False)
+                self._water_progress.setAccessibleName("今日喝水进度")
+                column.addWidget(self._water_progress)
+            else:
+                column.addStretch()
+            layout.addLayout(column, stretch=1)
+            self._records[icon] = count
+        return frame
 
     def _quick_actions(self) -> QFrame:
         frame = _frame("quickActions")
@@ -214,29 +199,27 @@ class OverviewPage(QWidget):
         self.pause.setIcon(self._pause_icons[paused])
 
     def present(
-        self, display: str, rest: str, water: str, activity: str, *,
-        rests: int, drinks: int, goal: int, moves: int, history_issue: str = "",
+        self, display: str, rest: str, water: str, *,
+        rests: int, drinks: int, goal: int, history_issue: str = "", focus: str = "继续专注",
     ) -> None:
-        self._values.update(display=display, rest=rest, water=water, activity=activity)
+        self._values.update(display=display, rest=rest, water=water)
         for name, label in self._times.items():
-            _number(label, self._values[name], 56 if name == "rest" else 38)
+            _number(label, self._values[name], 48 if name == "rest" else 36)
+        if self._focus.text() != focus:
+            self._focus.setText(focus)
         temperature = display.removeprefix("色温目标 ").removeprefix("色温 ").partition("（")[0]
         _number(self._temperature, temperature, 29)
         self._temperature.setToolTip(display)
 
-        _, rest_label = self._records["Break"]
-        water_ring, water_label = self._records["Hydration"]
-        activity_ring, activity_label = self._records["Activity"]
-        _number(rest_label, f"{rests} 次", 33)
-        _number(water_label, f"{drinks}/{goal} 次", 33)
-        _number(activity_label, f"{moves} 次", 33)
-        water_ring.set_arc(drinks / goal)
-        activity_ring.set_arc(0.20 if moves else 0.0)
-        self._values["today"] = f"休息 {rests} 次  ·  喝水 {drinks}/{goal} 次  ·  活动 {moves} 次"
+        _number(self._records["Break"], f"{rests} 次", 29)
+        _number(self._records["Hydration"], f"{drinks}/{goal} 次", 29)
+        self._water_progress.setMaximum(goal)
+        self._water_progress.setValue(min(drinks, goal))
+        self._values["today"] = f"休息 {rests} 次  ·  喝水 {drinks}/{goal} 次"
         if self.history_status.text() != history_issue:
             self.history_status.setText(history_issue)
             self.history_status.setVisible(bool(history_issue))
-            self._quick_gap.changeSize(0, 10 if history_issue else 49)
+            self._quick_gap.changeSize(0, 10 if history_issue else 24)
             self.layout().invalidate()
 
     def value(self, key: str) -> str:

@@ -1,4 +1,4 @@
-"""Settings pages for the break, hydration and activity rules."""
+"""Settings pages for the break and hydration rules."""
 
 from dataclasses import replace
 
@@ -22,9 +22,6 @@ NUMBER_FIELDS = {
         ("water_minutes", "提醒间隔", 240, " 分钟"),
         ("daily_goal", "每日记录目标", 99, " 次"),
     ),
-    "activity": (
-        ("activity_minutes", "提醒间隔", 240, " 分钟"),
-    ),
 }
 
 TIME_FIELDS = {
@@ -37,8 +34,7 @@ class ReminderSettings:
         self._saved = preferences
         self.break_page = _PreferencePage("break")
         self.water_page = _PreferencePage("water")
-        self.activity_page = _PreferencePage("activity")
-        for page in (self.break_page, self.water_page, self.activity_page):
+        for page in (self.break_page, self.water_page):
             page.load(preferences)
 
     def accepted(self, preferences: ReminderPreferences) -> None:

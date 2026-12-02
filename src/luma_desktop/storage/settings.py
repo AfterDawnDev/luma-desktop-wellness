@@ -21,7 +21,7 @@ class Settings:
     start_in_tray: bool = False
     start_on_login: bool = False
     reminders: ReminderPreferences = ReminderPreferences()
-    display: DisplayPreferences = DisplayPreferences()
+    display: DisplayPreferences = DisplayPreferences(work_time=True)
 
 
 class SettingsStore:
@@ -87,8 +87,16 @@ class SettingsStore:
             values = data.get(key, {})
             if not isinstance(values, dict):
                 raise SettingsError(f"配置段 {key} 的格式无效。")
-            sections[key] = model(**{field.name: values[field.name] for field in fields(model)
-                                      if field.name in values})
+            known = {field.name: values[field.name] for field in fields(model) if field.name in values}
+            if key == "display" and "automatic" not in known:
+                # Older profiles record their chosen mode in the automatic flag.
+                known.setdefault("work_time", Settings.display.work_time)
+            if key == "display" and "schedule" in known:
+                schedule = known["schedule"]
+                if not isinstance(schedule, list) or not all(isinstance(stage, list) for stage in schedule):
+                    raise SettingsError("作息色温的时间或温度格式无效。")
+                known["schedule"] = tuple(tuple(stage) for stage in schedule)
+            sections[key] = model(**known)
         settings = Settings(
             start_in_tray=data.get("start_in_tray", False),
             start_on_login=data.get("start_on_login", False),

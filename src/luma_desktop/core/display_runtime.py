@@ -8,6 +8,7 @@ from time import monotonic
 from PySide6.QtCore import QTimer
 
 from luma_desktop.display.gamma import DisplayStatus, GammaBackend, GammaService
+from luma_desktop.display.schedule import scheduled_kelvin
 from luma_desktop.display.sun import solar_kelvin
 from luma_desktop.platform.windows_display import WindowsGammaBackend
 from luma_desktop.ui.dimmer import SoftwareDimmer
@@ -23,11 +24,13 @@ class _UnavailableDisplay:
 
 class DisplayRuntime:
     def __init__(self, app, page, paths, preferences, publish_summary, *,
-                 backend: GammaBackend | None = None) -> None:
+                 backend: GammaBackend | None = None,
+                 calendar=lambda: datetime.now().astimezone()) -> None:
         self.page = page
         self.preferences = preferences
         self.saved = preferences
         self.publish_summary = publish_summary
+        self.calendar = calendar
         selected = backend or (WindowsGammaBackend() if app.platformName() == "windows"
                                else _UnavailableDisplay())
         self.gamma = GammaService(selected, paths.display_recovery)
@@ -126,6 +129,11 @@ class DisplayRuntime:
         self.timer.start()
         self._advance()
 
+    def system_event(self, event: str) -> None:
+        if event in ("clock", "resume") and self._running and self.preferences.work_time:
+            self._next_tick = 0.0
+            self._advance()
+
     @staticmethod
     def _set_checked(widget, checked: bool) -> None:
         previous = widget.blockSignals(True)
@@ -164,19 +172,24 @@ class DisplayRuntime:
         preferred = self.preferences
         target = preferred.manual_kelvin
         self._no_sun = False
-        if preferred.automatic:
-            solar = solar_kelvin(datetime.now().astimezone(), preferred.latitude, preferred.longitude)
+        if preferred.work_time:
+            target = scheduled_kelvin(self.calendar(), preferred.schedule)
+            target = max(preferred.min_kelvin, min(preferred.max_kelvin, target))
+        elif preferred.automatic:
+            solar = solar_kelvin(self.calendar(), preferred.latitude, preferred.longitude)
             if solar is not None:
                 target = max(preferred.min_kelvin, min(preferred.max_kelvin, solar))
             else:
                 self._no_sun = True
         difference = target - self._kelvin
-        if self._instant:
+        if self._instant and not preferred.work_time:
             self._kelvin = target
-            self._instant = False
         else:
-            self._kelvin += max(-300, min(300, difference))
-        self._next_tick = now + (5 if self._kelvin == target else 1)
+            step = 50 if preferred.work_time else 300
+            self._kelvin += max(-step, min(step, difference))
+        self._instant = False
+        settled_interval = 60 if preferred.work_time else 5
+        self._next_tick = now + (settled_interval if self._kelvin == target else 1)
         self._job = "apply"
         self._future = self._executor.submit(self.gamma.apply, self._kelvin)
 

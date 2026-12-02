@@ -4,22 +4,20 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
-PRIMARY = "#5489C8"
-ACCENT = "#2468D1"
-PRIMARY_DARK = "#1F56AF"
-SURFACE = "#F2F6FF"
-SELECTED = "#E6EDFC"
-PAGE = "#FAFAF8"
-SIDEBAR = "#F8F8F6"
-UTILITY = "#F3F3F1"
-CARD = "#FFFFFF"
-TEXT = "#1F2937"
-MUTED = "#6B7280"
-BORDER = "#E5E7EB"
-FIELD_BORDER = "#CBD4E0"
-RING = "#E8E9E9"
-WATER = "#7EA3E7"
-ACTIVITY = "#A2BDB8"
+PRIMARY = "#F4A249"
+ACCENT = "#A94307"
+PRIMARY_DARK = "#E69334"
+SURFACE = "#FCF0E3"
+SELECTED = "#FBE3CB"
+PAGE = "#FBF8F4"
+SIDEBAR = "#F8F2EB"
+UTILITY = "#F8F2EB"
+CARD = "#FFFDFA"
+TEXT = "#2B241E"
+MUTED = "#655951"
+BORDER = "#ECE1D8"
+FIELD_BORDER = "#D9C9BD"
+WATER = "#3070C3"
 ASSETS = (Path(__file__).parent / "assets").as_posix()
 
 STYLESHEET = f"""
@@ -34,11 +32,16 @@ QWidget {{
 
 QLabel[role="heading"] {{ font-size: 29px; font-weight: 700; }}
 QLabel[role="caption"] {{ color: {MUTED}; font-size: 12px; }}
+QLabel[role="subtitle"] {{ color: {MUTED}; font-size: 15px; }}
 QLabel[role="value"] {{ font-size: 15px; }}
 QLabel[muted="true"] {{ color: {MUTED}; }}
 QLabel[role="section"] {{ font-size: 17px; font-weight: 700; }}
 QLabel[role="reminderLabel"] {{ font-size: 15px; font-weight: 600; }}
 QLabel[role="quickLabel"] {{ font-size: 16px; font-weight: 700; }}
+QLabel[role="temperatureChip"] {{ background: {SURFACE}; border-radius: 11px; padding: 5px 2px; }}
+QLabel[role="popupKind"] {{ background: {SELECTED}; color: {ACCENT}; border-radius: 9px;
+                          font-weight: 700; padding: 4px 8px; }}
+QLabel[role="popupTitle"] {{ font-size: 23px; font-weight: 700; }}
 QLabel[role="alert"] {{ color: {TEXT}; background: {UTILITY}; border-radius: 10px; padding: 8px 12px; }}
 
 QFrame[role="card"] {{
@@ -49,18 +52,23 @@ QFrame[role="card"] {{
 QFrame[role="upcoming"] {{ background: {SURFACE}; border-radius: 28px; }}
 QFrame[role="quickActions"] {{ background: {UTILITY}; border-radius: 24px; }}
 QFrame[role="rule"] {{ background: {BORDER}; }}
-QFrame[role="breakMark"] {{ background: {PRIMARY}; border-radius: 18px; }}
-QFrame[role="hintMark"] {{ background: {SELECTED}; border-radius: 14px; }}
+QFrame[role="breakMark"] {{ background: {PRIMARY}; border-radius: 31px; }}
+QFrame[role="waterMark"] {{ background: #EAF3FF; border-radius: 21px; }}
+QFrame[role="focusMark"] {{ background: {CARD}; border-radius: 17px; }}
+QFrame[role="recordBreak"] {{ background: {SURFACE}; border-radius: 21px; }}
+QFrame[role="breakFocus"] {{ background: {SELECTED}; border-radius: 22px; }}
+QFrame[role="recordStrip"] {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 20px; }}
 QFrame[role="accentPanel"] {{ background: {SURFACE}; border-radius: 20px; }}
 
 #sections {{
     background: transparent;
     border: none;
     outline: none;
+    font-size: 15px;
 }}
 #sections::item {{
     color: {TEXT};
-    height: 36px;
+    height: 40px;
     padding: 0 10px;
     margin: 0 0 11px;
     border: 1px solid transparent;
@@ -86,9 +94,9 @@ QPushButton:focus {{ border-color: {ACCENT}; }}
 QPushButton:pressed {{ background: {SURFACE}; }}
 QPushButton:disabled {{ color: {MUTED}; border-color: {BORDER}; }}
 QPushButton[role="primary"] {{
-    background: {ACCENT};
-    border: 1px solid {ACCENT};
-    color: #FFFFFF;
+    background: {PRIMARY};
+    border: 1px solid {PRIMARY};
+    color: {TEXT};
     font-weight: bold;
 }}
 QPushButton[role="primary"]:hover {{ background: {PRIMARY_DARK}; border-color: {PRIMARY_DARK}; }}
@@ -97,6 +105,7 @@ QPushButton[role="ghost"] {{ background: transparent; border: none; color: {MUTE
 QPushButton[role="ghost"]:hover {{ color: {ACCENT}; }}
 QPushButton[role="ghost"]:focus {{ border: 1px solid {ACCENT}; }}
 QPushButton[role="pause"] {{ border-radius: 19px; padding: 7px 12px; font-weight: 700; }}
+QPushButton[role="mode"] {{ min-height: 26px; padding: 4px 14px; font-weight: 600; }}
 QPushButton[role="pause"]:checked, QPushButton[role="mode"]:checked {{
     background: {SELECTED};
     color: {ACCENT};
@@ -105,6 +114,10 @@ QPushButton[role="pause"]:checked, QPushButton[role="mode"]:checked {{
 QPushButton[role="pause"]:checked:focus, QPushButton[role="mode"]:checked:focus {{
     border-color: {ACCENT};
 }}
+
+QProgressBar[role="waterProgress"] {{ background: {UTILITY}; border: none; border-radius: 4px;
+                                     min-height: 8px; max-height: 8px; }}
+QProgressBar[role="waterProgress"]::chunk {{ background: {WATER}; border-radius: 4px; }}
 
 QSpinBox, QLineEdit, QTimeEdit {{
     background: {CARD};

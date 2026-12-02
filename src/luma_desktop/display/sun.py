@@ -4,6 +4,7 @@ import calendar
 from datetime import date, datetime, time, timedelta, timezone
 from math import acos, cos, degrees, pi, radians, sin
 
+from .schedule import blend_kelvin
 
 def solar_events(day: date, latitude: float, longitude: float) -> tuple[datetime, datetime] | None:
     year_days = 366 if calendar.isleap(day.year) else 365
@@ -40,16 +41,11 @@ def solar_kelvin(now: datetime, latitude: float, longitude: float) -> int | None
     if sunrise_min < -25:
         return 3500
     if sunrise_min < 25:
-        return _blend(3500, 6500, (sunrise_min + 25) / 50)
+        return blend_kelvin(3500, 6500, (sunrise_min + 25) / 50)
     if sunset_min < -45:
         return 6500
     if sunset_min < 0:
-        return _blend(6500, 4500, (sunset_min + 45) / 45)
+        return blend_kelvin(6500, 4500, (sunset_min + 45) / 45)
     if sunset_min < 90:
-        return _blend(4500, 3500, sunset_min / 90)
+        return blend_kelvin(4500, 3500, sunset_min / 90)
     return 3500
-
-
-def _blend(start: int, end: int, progress: float) -> int:
-    eased = progress * progress * (3 - 2 * progress)
-    return round(start + (end - start) * eased)

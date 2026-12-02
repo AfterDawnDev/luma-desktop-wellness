@@ -1,5 +1,7 @@
 # 交接入口
 
-首页标题已改成「小主，该休息一下了~」。`docs/design/sounds/` 有三段原创短音，另用 Qwen3-TTS 生成了同一句的语音试听。[提醒台词与作息色温](../../docs/design/reminder-voice-and-color.md)保留三类台词、Activity 并入 Break 的范围，以及跟随 Windows 本地时间的广东预设。实施超过 100 行，等待确认范围、旧记录展示和默认参数。
+首页标题已改成「小主，该休息一下了~」。`docs/design/sounds/` 有三段原创短音，另用 Qwen3-TTS 生成了同一句的语音试听。[提醒台词与作息色温](../../docs/design/reminder-voice-and-color.md)记录三类台词和广东作息。Activity 已并入 Break，历史活动归入休息统计。色温支持第三种模式「随系统时间」，切换后可编辑四段并恢复广东预设。68 项离屏测试通过。
 
-提醒由 `core/reminder_runtime.py` 根据 `reminders/scheduler.py` 的快照驱动，可复用现有合并、优先级和免打扰。色温可复用 `display/sun.py` 的平滑插值，`core/display_runtime.py` 和 `display/gamma.py` 继续负责硬件应用、冲突与恢复。配置通过 `storage/settings.py` 原子写入。UI 改版和第五阶段入口见[归档](../archive/2026-12-02-scheme-a-ui/handoff.md)。
+提醒由 `core/reminder_runtime.py` 根据 `reminders/scheduler.py` 的快照驱动，旧版 Activity 类型仅保留给历史数据。色温计算在 `display/schedule.py`，`core/display_runtime.py` 负责时间变化、渐变与应用。配置通过 `storage/settings.py` 原子写入。用户要求不申请额外重启权限，后台启动预检显示命名管道被拒绝。下一步是真实桌面验收，语音接入和默认间隔另待实施确认。UI 改版和第五阶段入口见[归档](../archive/2026-12-02-scheme-a-ui/handoff.md)。
+
+没有保存模式的新配置默认选择「随系统时间」，旧配置的已保存模式优先。已实现[四张橘白猫设计参考](../../docs/design/cat-companion/README.md)对应的视觉更新。`ui/color_curve.py` 有四个可编辑温度点，时间位置固定，向上变暖、向下变冷。曲线使用真实作息计算，松手触发一次预览，「编辑时段」保留时间和数值编辑。71 项离屏测试通过，单实例测试仍需 Windows 本地命名管道权限。

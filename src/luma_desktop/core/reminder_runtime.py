@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from luma_desktop.platform.windows_attention import attention
 from luma_desktop.reminders.scheduler import Action, Kind, ReminderScheduler
-from luma_desktop.storage.history import DailyTotals, ReminderHistory
+from luma_desktop.storage.history import DailyTotals, ReminderHistory, completed_rests
 from luma_desktop.storage.paths import AppPaths
 from luma_desktop.storage.preferences import ReminderPreferences
 from luma_desktop.ui.reminder_popup import ReminderPopup
@@ -137,27 +137,27 @@ class ReminderRuntime:
         state = self.scheduler.tick(self.clock(), now, idle=idle, suppress=suppress)
         self._load_day(now)
         self.popup.present(state)
-        rests = sum(self._counts.get(kind, 0) for kind in (Kind.SHORT_BREAK, Kind.LONG_BREAK))
+        rests = completed_rests(self._counts)
         water = self._counts.get(Kind.HYDRATION, 0)
-        activity = self._counts.get(Kind.ACTIVITY, 0)
         next_rest = _remaining(state.seconds_to_break)
         next_water = _remaining(state.seconds_to_water)
-        next_activity = _remaining(state.seconds_to_activity)
         if self.scheduler.paused:
             summary = "提醒已暂停"
+            focus = summary
         elif idle >= self.scheduler.IDLE_LIMIT:
             summary = "离开电脑期间暂停计时"
+            focus = "暂离电脑"
         elif suppress:
             summary = "免打扰期间暂不弹出提醒"
+            focus = "免打扰"
         else:
             summary = f"下次休息 {next_rest}  ·  下次喝水 {next_water}"
-            if state.seconds_to_activity is not None:
-                summary += f"  ·  下次活动 {next_activity}"
+            focus = "休息中" if state.resting else "继续专注"
         self.tray.next_reminder.setText(summary)
         self.window.overview.present(
-            self._display_status, next_rest, next_water, next_activity,
-            rests=rests, drinks=water, goal=self.scheduler.water.daily_goal, moves=activity,
-            history_issue=self._history_issue,
+            self._display_status, next_rest, next_water,
+            rests=rests, drinks=water, goal=self.scheduler.water.daily_goal,
+            history_issue=self._history_issue, focus=focus,
         )
 
     def close(self) -> None:

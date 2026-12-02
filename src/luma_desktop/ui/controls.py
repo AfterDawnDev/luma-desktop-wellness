@@ -4,7 +4,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QAbstractButton
 
-from luma_desktop.ui.theme import ACCENT, CARD, FIELD_BORDER, MUTED, SELECTED
+from luma_desktop.ui.theme import ACCENT, CARD, FIELD_BORDER, MUTED, PRIMARY, SELECTED
 
 
 class ToggleSwitch(QAbstractButton):
@@ -29,7 +29,7 @@ class ToggleSwitch(QAbstractButton):
             painter.drawRoundedRect(QRectF(0.5, 0.5, 61, 37), 18, 18)
         painter.setPen(Qt.PenStyle.NoPen)
         if self.isEnabled():
-            track_color = ACCENT if self.isChecked() else MUTED
+            track_color = PRIMARY if self.isChecked() else MUTED
         else:
             track_color = SELECTED if self.isChecked() else FIELD_BORDER
         painter.setBrush(QColor(track_color))

@@ -9,10 +9,10 @@ from PySide6.QtWidgets import (
 )
 
 from luma_desktop.reminders.scheduler import Kind
-from luma_desktop.storage.history import DailyTotals
+from luma_desktop.storage.history import DailyTotals, completed_rests
 from luma_desktop.ui.page import card
 
-COLUMNS = ("日期", "休息", "喝水", "活动", "完成率")
+COLUMNS = ("日期", "休息", "喝水", "完成率")
 RATE_NOTE = "完成率 = 完成次数 ÷ 已响应次数（完成、跳过、稍后）"
 
 
@@ -66,20 +66,18 @@ class InsightsPage(QWidget):
     def refresh(self) -> None:
         days = self._read_days()
         today = days[-1][1] if days else DailyTotals()
-        rests = sum(today.completed.get(kind, 0) for kind in (Kind.SHORT_BREAK, Kind.LONG_BREAK))
+        rests = completed_rests(today.completed)
         water = today.completed.get(Kind.HYDRATION, 0)
-        activity = today.completed.get(Kind.ACTIVITY, 0)
         self.summary.setText(
-            f"今天：休息 {rests} 次  ·  喝水 {water}/{self._water_goal()} 次  ·  活动 {activity} 次")
+            f"今天：休息 {rests} 次  ·  喝水 {water}/{self._water_goal()} 次")
         self._show_rate(today)
         self.days.setRowCount(len(days))
         self.days.setMinimumHeight(len(days) * 34 + 40)
         for row, (day, totals) in enumerate(days):
             labels = (
                 _day_label(day, days[-1][0]),
-                str(sum(totals.completed.get(kind, 0) for kind in (Kind.SHORT_BREAK, Kind.LONG_BREAK))),
+                str(completed_rests(totals.completed)),
                 str(totals.completed.get(Kind.HYDRATION, 0)),
-                str(totals.completed.get(Kind.ACTIVITY, 0)),
                 "—" if totals.completion_rate is None else f"{totals.completion_rate:.0%}",
             )
             for column, text in enumerate(labels):

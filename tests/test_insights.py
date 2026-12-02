@@ -58,21 +58,21 @@ class InsightsPageTests(TestCase):
         today = BASE.date()
         days = [(today - timedelta(days=offset), DailyTotals()) for offset in range(6, 0, -1)]
         days.append((today, DailyTotals(
-            completed={Kind.HYDRATION: 2, Kind.SHORT_BREAK: 1},
+            completed={Kind.HYDRATION: 2, Kind.SHORT_BREAK: 1, Kind.ACTIVITY: 1},
             responded={Kind.HYDRATION: 3, Kind.SHORT_BREAK: 1, Kind.ACTIVITY: 1},
         )))
         page = InsightsPage(lambda: days, lambda: 8)
         try:
-            self.assertIn("休息 1 次", page.summary.text())
+            self.assertIn("休息 2 次", page.summary.text())
             self.assertIn("喝水 2/8 次", page.summary.text())
-            self.assertIn("活动 0 次", page.summary.text())
+            self.assertEqual(page.days.columnCount(), 4)
             self.assertEqual(page.days.rowCount(), 7)
             self.assertEqual(page.days.item(6, 0).text(), "今天")
             self.assertEqual(page.days.item(5, 0).text(), "昨天")
-            self.assertEqual(page.days.item(6, 3).text(), "0")
-            self.assertEqual(page.days.item(6, 4).text(), "60%")
-            self.assertEqual(page.days.item(0, 4).text(), "—")
-            self.assertIn("完成 3 / 已响应 5", page.rate.text())
+            self.assertEqual(page.days.item(6, 1).text(), "2")
+            self.assertEqual(page.days.item(6, 3).text(), "80%")
+            self.assertEqual(page.days.item(0, 3).text(), "—")
+            self.assertIn("完成 4 / 已响应 5", page.rate.text())
         finally:
             page.deleteLater()
 

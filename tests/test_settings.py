@@ -1,3 +1,4 @@
+from dataclasses import replace
 import json
 import os
 from pathlib import Path
@@ -5,6 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from luma_desktop.display.schedule import GUANGDONG_SCHEDULE
 from luma_desktop.platform.windows import application_paths
 from luma_desktop.storage.settings import SCHEMA_VERSION, Settings, SettingsError, SettingsStore
 
@@ -17,7 +19,10 @@ class SettingsTests(TestCase):
         self.store = SettingsStore(self.path)
 
     def test_initialize_and_read_updated_preference(self):
-        self.assertEqual(self.store.initialize(), Settings())
+        initial = self.store.initialize()
+        self.assertEqual(initial, Settings())
+        self.assertTrue(initial.display.work_time)
+        self.assertEqual(initial.display.schedule, GUANGDONG_SCHEDULE)
         self.store.save(Settings(start_in_tray=True))
         self.assertEqual(SettingsStore(self.path).initialize(), Settings(start_in_tray=True))
         raw_settings = self.path.read_bytes()
@@ -40,6 +45,36 @@ class SettingsTests(TestCase):
         self.store.save(Settings(start_on_login=False))
         self.assertFalse(SettingsStore(self.path).load().start_on_login)
 
+    def test_v1_activity_options_remain_readable_with_an_edited_color_schedule(self):
+        self.store.initialize()
+        self.path.write_text(json.dumps({
+            "schema_version": 1,
+            "reminders": {"activity_enabled": True, "activity_minutes": 35, "water_minutes": 25},
+        }), encoding="utf-8")
+        original = self.store.load()
+        self.assertEqual(original.reminders.water_minutes, 25)
+        self.assertTrue(original.display.work_time)
+        self.assertEqual(original.display.schedule, GUANGDONG_SCHEDULE)
+        revised_schedule = ((420, 510, 5400), *GUANGDONG_SCHEDULE[1:])
+        display = replace(original.display, work_time=True, schedule=revised_schedule)
+        self.store.save(replace(original, display=display))
+        self.assertEqual(self.store.load().display, display)
+        raw = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(raw["reminders"]["activity_minutes"], 35)
+
+    def test_loading_a_saved_display_mode_retains_it(self):
+        self.store.initialize()
+        for display, mode in (
+            ({"automatic": False}, (False, False)),
+            ({"automatic": True, "latitude": 23.1, "longitude": 113.3}, (True, False)),
+            ({"work_time": False}, (False, False)),
+        ):
+            with self.subTest(display=display):
+                self.path.write_text(json.dumps({"schema_version": 1, "display": display}),
+                                     encoding="utf-8")
+                preferences = self.store.load().display
+                self.assertEqual((preferences.automatic, preferences.work_time), mode)
+
     def test_invalid_files_are_preserved(self):
         self.path.parent.mkdir()
         for content in (
@@ -48,6 +83,7 @@ class SettingsTests(TestCase):
             b'{"schema_version":99,"start_in_tray":true}',
             b'{"schema_version":1,"start_in_tray":"yes"}',
             b'{"schema_version":1,"start_on_login":"yes"}',
+            b'{"schema_version":1,"display":{"schedule":[true]}}',
             b'{"schema_version":true}',
             b'{"schema_version":1,"extra":1e400}',
             b'{"schema_version":1,"extra":' + b"1" * 4500 + b"}",

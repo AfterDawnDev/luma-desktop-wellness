@@ -5,7 +5,12 @@ from datetime import date, datetime
 from pathlib import Path
 import sqlite3
 
-from luma_desktop.reminders.scheduler import Action, Kind
+from luma_desktop.reminders.scheduler import Action, BREAK_KINDS, Kind
+
+
+def completed_rests(counts: dict[Kind, int]) -> int:
+    """Group existing activity records with completed breaks for display."""
+    return sum(counts.get(kind, 0) for kind in (*BREAK_KINDS, Kind.ACTIVITY))
 
 
 @dataclass(frozen=True)

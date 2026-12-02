@@ -1,29 +1,34 @@
 """Shared page shell: a heading, a one-line description and a body."""
 
-from PySide6.QtWidgets import QFrame, QLabel, QLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLayout, QSizePolicy, QVBoxLayout, QWidget
 
 
 class Page(QWidget):
     """Wraps a page body with the standard heading block."""
 
-    def __init__(self, title: str, description: str = "") -> None:
+    def __init__(self, title: str, description: str = "", artwork: QWidget | None = None) -> None:
         super().__init__()
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(4)
         header = QWidget()
         header.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
-        head = QVBoxLayout(header)
-        head.setContentsMargins(0, 0, 0, 0)
+        heading_row = QHBoxLayout(header)
+        heading_row.setContentsMargins(0, 0, 0, 0)
+        heading_row.setSpacing(16)
+        head = QVBoxLayout()
         head.setSpacing(4)
         heading = QLabel(title)
         heading.setProperty("role", "heading")
         head.addWidget(heading)
         if description:
             caption = QLabel(description)
-            caption.setProperty("role", "caption")
+            caption.setProperty("role", "subtitle" if artwork is not None else "caption")
             caption.setWordWrap(True)
             head.addWidget(caption)
+        heading_row.addLayout(head, stretch=1)
+        if artwork is not None:
+            heading_row.addWidget(artwork)
         outer.addWidget(header)
         outer.addSpacing(16)
         self.body = QVBoxLayout()
