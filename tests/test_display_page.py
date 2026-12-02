@@ -89,47 +89,49 @@ class DisplayPageTests(TestCase):
         self.assertEqual(self.page._kelvin.value(), 4500)
         self.assertFalse(self.page.save_button.isEnabled())
 
-    def test_display_modes_are_exclusive_and_can_be_reloaded(self):
+    def test_legacy_solar_preferences_are_kept_until_the_user_switches(self):
         automatic = DisplayPreferences(4500, 2500, 6500, True, 31.2, 121.5, 0)
         self.page.load(automatic)
         self.assertEqual(self.page.values(), automatic)
+        self.assertFalse(self.page._legacy_note.isHidden())
         seen = []
-        self.page.changed.connect(lambda: seen.append(self.page.values().automatic))
+        self.page.changed.connect(lambda: seen.append(self.page.values()))
         self.page._manual.click()
-        self.page._manual.click()
-        self.assertFalse(self.page.automatic.isChecked())
         self.assertTrue(self.page._manual.isChecked())
-        self.assertEqual(seen, [False])
+        self.assertFalse(self.page._kelvin.parentWidget().isHidden())
+        self.page._manual.click()
+        self.assertTrue(self.page._legacy_note.isHidden())
+        self.assertEqual(seen, [replace(automatic, automatic=False),
+                                replace(automatic, automatic=False, work_time=True)])
         self.assertTrue(self.page.save_button.isEnabled())
         self.page.load(automatic)
         self.assertFalse(self.page._manual.isChecked())
         self.assertEqual(self.page.values(), automatic)
         self.assertFalse(self.page.save_button.isEnabled())
 
-    def test_invalid_coordinates_are_rejected(self):
-        self.page.automatic.click()
-        self.page._latitude.setText("not-a-number")
-        with self.assertRaises(ValueError):
-            self.page.values()
-
-    def test_work_time_edits_validate_and_reset_without_coordinates(self):
-        self.page.automatic.click()
-        self.page._latitude.setText("invalid")
-        self.page.work_time.click()
-        self.assertTrue(self.page.values().work_time)
-        self.assertFalse(self.page.automatic.isChecked())
-        self.assertTrue(self.page._latitude.isHidden())
+    def test_reset_restores_system_time_and_default_curve_from_manual_mode(self):
+        self.page.load(replace(self.preferences, work_time=True))
+        self.assertTrue(self.page._kelvin.parentWidget().isHidden())
         self.assertEqual(self.page.values().schedule, GUANGDONG_SCHEDULE)
         self.assertEqual(self.page.findChildren(QTimeEdit), [])
         reset = next(button for button in self.page.findChildren(QPushButton)
                      if button.text() == "恢复默认")
         QTest.keyClick(self.page._curve, Qt.Key.Key_Down)
         self.assertEqual(self.page.values().schedule[0][2], 5250)
+        self.page._manual.click()
+        self.assertFalse(self.page.values().work_time)
+        self.assertEqual(self.page.values().schedule[0][2], 5250)
+        seen = []
+        self.page.changed.connect(lambda: seen.append(self.page.values()))
         reset.click()
-        self.assertEqual(self.page.values().schedule, GUANGDONG_SCHEDULE)
+        self.assertTrue(self.page._kelvin.parentWidget().isHidden())
+        self.assertFalse(self.page._schedule_card.isHidden())
+        self.assertEqual(seen, [replace(self.preferences, work_time=True)])
+        reset.click()
+        self.assertEqual(len(seen), 1)
 
     def test_curve_drag_warms_the_target_without_moving_time_and_previews_once(self):
-        self.page.work_time.click()
+        self.page.load(replace(self.preferences, work_time=True))
         self.page.resize(620, 580)
         self.page.show()
         qt_app().processEvents()
@@ -152,7 +154,7 @@ class DisplayPageTests(TestCase):
         self.assertEqual(curve._handle(0, curve._area()).toPoint().x(), center.x())
 
     def test_curve_keyboard_tunes_the_selected_point(self):
-        self.page.work_time.click()
+        self.page.load(replace(self.preferences, work_time=True))
         curve = self.page._curve
         QTest.keyClick(curve, Qt.Key.Key_Right)
         QTest.keyClick(curve, Qt.Key.Key_Up)
