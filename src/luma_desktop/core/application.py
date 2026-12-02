@@ -94,8 +94,8 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
             window.set_status("无法写入开机启动项，请检查系统权限。")
     window.set_start_on_login(settings.start_on_login and startup.supported)
     controls = ReminderSettings(settings.reminders)
-    window.add_section("Break", controls.break_page, "让眼睛休息，也可以起身或伸展")
-    window.add_section("Hydration", controls.water_page, "喝水提醒与提醒时段")
+    window.add_section("Break", controls.break_page)
+    window.add_section("Hydration", controls.water_page)
     reminders = ReminderRuntime(paths, settings.reminders, window, tray)
     insights = InsightsPage(
         reminders.weekly_totals, lambda: reminders.scheduler.water.daily_goal,
