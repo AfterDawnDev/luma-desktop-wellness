@@ -1,6 +1,6 @@
 """One reminder state machine driven by elapsed time and a local calendar."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
@@ -25,8 +25,16 @@ class Action(StrEnum):
 
 @dataclass
 class _Cycle:
-    remaining: float
+    duration: float
+    remaining: float = field(init=False)
     pending: bool = False
+
+    def __post_init__(self) -> None:
+        self.remaining = self.duration
+
+    @property
+    def progress(self) -> float:
+        return 1 - self.remaining / self.duration
 
 
 @dataclass(frozen=True)
@@ -36,6 +44,8 @@ class Snapshot:
     seconds_to_water: int | None
     resting: Kind | None
     rest_seconds: int
+    break_progress: float = 0.0
+    water_progress: float = 0.0
 
 
 class ReminderScheduler:
@@ -137,24 +147,33 @@ class ReminderScheduler:
         resting, end = self._rest or (None, self._now)
         if resting is not None:
             pending = tuple(kind for kind in pending if kind != resting)
-        reset = self._cycles
-        secs_break = round(min(reset[Kind.LONG_BREAK].remaining, reset[Kind.SHORT_BREAK].remaining))
-        secs_water = round(reset[Kind.HYDRATION].remaining)
+        next_break = min((self._cycles[kind] for kind in BREAK_KINDS), key=lambda cycle: cycle.remaining)
+        next_water = self._cycles[Kind.HYDRATION]
+        rest_seconds = max(0, int(end - self._now + 0.999))
+        break_progress = next_break.progress
+        if resting is not None and self._can_prompt:
+            break_progress = 1 - max(0, end - self._now) / self._rest_duration(resting)
         show = self._can_prompt and (self._showing or resting is not None)
+        in_water_cycle = self.water.enabled and self._water_hours
         return Snapshot(
             pending if show else (),
-            secs_break if self.breaks.enabled else None,
-            secs_water if self.water.enabled and self._water_hours else None,
+            round(next_break.remaining) if self.breaks.enabled else None,
+            round(next_water.remaining) if in_water_cycle else None,
             resting if self._can_prompt else None,
-            max(0, int(end - self._now + 0.999)),
+            rest_seconds,
+            break_progress if self.breaks.enabled else 0.0,
+            next_water.progress if in_water_cycle else 0.0,
         )
+
+    def _rest_duration(self, kind: Kind) -> float:
+        duration = self.breaks.long_duration if kind == Kind.LONG_BREAK else self.breaks.short_duration
+        return duration.total_seconds()
 
     def start_rest(self, kind: Kind) -> bool:
         if (kind not in BREAK_KINDS or self._rest
                 or kind not in self.snapshot().pending):
             return False
-        duration = self.breaks.long_duration if kind == Kind.LONG_BREAK else self.breaks.short_duration
-        self._rest = (kind, self._now + duration.total_seconds())
+        self._rest = (kind, self._now + self._rest_duration(kind))
         return True
 
     def can_resolve(self, kind: Kind, action: Action) -> bool:

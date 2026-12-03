@@ -11,9 +11,10 @@ from PySide6.QtWidgets import (
 
 from luma_desktop.ui.branding import mascot
 from luma_desktop.ui.controls import ToggleSwitch
-from luma_desktop.ui.icons import section_icon
+from luma_desktop.ui.icons import glyph, section_icon
 from luma_desktop.ui.overview_page import OverviewPage
 from luma_desktop.ui.page import Page, card
+from luma_desktop.ui.theme import TIMER_ORANGE
 
 
 WINDOW_TITLE = "Luma 桌面健康助手"
@@ -47,12 +48,29 @@ class MainWindow(QWidget):
         rail.setFixedWidth(148)
         navigation = QVBoxLayout(rail)
         navigation.setContentsMargins(13, 24, 13, 20)
+        navigation.setSpacing(12)
+        brand = QHBoxLayout()
+        brand.setSpacing(7)
+        brand.addWidget(mascot("head", 32, 36))
+        wordmark = QVBoxLayout()
+        wordmark.setSpacing(0)
+        name = QLabel("Luma")
+        name.setProperty("role", "brandName")
+        wordmark.addWidget(name)
+        description = QLabel("桌面健康助手")
+        description.setProperty("role", "caption")
+        wordmark.addWidget(description)
+        brand.addLayout(wordmark)
+        brand.addStretch()
+        navigation.addLayout(brand)
+        navigation.addSpacing(6)
         self.sections = QListWidget()
         self.sections.setObjectName("sections")
         self.sections.setIconSize(QSize(21, 21))
         self.sections.setAccessibleName("页面导航")
         self.sections.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        navigation.addWidget(self.sections)
+        navigation.addWidget(self.sections, stretch=1)
+        navigation.addWidget(mascot("sleep", 111, 64), alignment=Qt.AlignmentFlag.AlignHCenter)
         root.addWidget(rail)
 
         content = QVBoxLayout()
@@ -70,8 +88,7 @@ class MainWindow(QWidget):
         overview_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         overview_scroll.setWidget(self.overview)
         self.add_section(
-            "Overview", overview_scroll, "专注工作，也要好好照顾自己哦。",
-            title="小主，该休息一下了~", fill=True,
+            "Overview", overview_scroll, title="小主，该休息一下了~", fill=True,
         )
 
         preferences = QVBoxLayout()
@@ -135,12 +152,14 @@ class MainWindow(QWidget):
     ) -> None:
         page_name = _NAVIGATION.get(name, name)
         artwork = None
+        title_art = None
         if name == "Overview":
-            artwork = mascot("sleep", 164, 86)
+            title_art = QLabel()
+            title_art.setPixmap(glyph("Greeting", 27, TIMER_ORANGE))
         elif name == "Display":
             artwork = mascot("sleep", 108, 59)
             title = title or "屏幕色温"
-        section = Page(title or page_name, description, artwork)
+        section = Page(title or page_name, description, artwork, title_art=title_art)
         if fill:
             section.body.addWidget(page)
         else:

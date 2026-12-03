@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 
 from luma_desktop.reminders.scheduler import Kind
-from luma_desktop.storage.history import DailyTotals, completed_rests
+from luma_desktop.storage.history import DailyTotals, rest_count
 from luma_desktop.ui.page import card
 
 COLUMNS = ("日期", "休息", "喝水", "完成率")
@@ -66,7 +66,7 @@ class InsightsPage(QWidget):
     def refresh(self) -> None:
         days = self._read_days()
         today = days[-1][1] if days else DailyTotals()
-        rests = completed_rests(today.completed)
+        rests = rest_count(today.completed)
         water = today.completed.get(Kind.HYDRATION, 0)
         self.summary.setText(
             f"今天：休息 {rests} 次  ·  喝水 {water}/{self._water_goal()} 次")
@@ -76,7 +76,7 @@ class InsightsPage(QWidget):
         for row, (day, totals) in enumerate(days):
             labels = (
                 _day_label(day, days[-1][0]),
-                str(completed_rests(totals.completed)),
+                str(rest_count(totals.completed)),
                 str(totals.completed.get(Kind.HYDRATION, 0)),
                 "—" if totals.completion_rate is None else f"{totals.completion_rate:.0%}",
             )

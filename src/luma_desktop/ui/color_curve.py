@@ -13,6 +13,18 @@ _STAGE_COLORS = ("#479DDC", "#66B8E8", "#F0BE32", "#F2A43A", "#F18B4D")
 _TRACK_INSET = 17
 
 
+def smooth_path(points: list[QPointF]) -> QPainterPath:
+    path = QPainterPath(points[0])
+    for start, end in zip(points, points[1:]):
+        distance = (end.x() - start.x()) / 3
+        path.cubicTo(
+            QPointF(start.x() + distance, start.y()),
+            QPointF(end.x() - distance, end.y()),
+            end,
+        )
+    return path
+
+
 class ColorCurve(QWidget):
     edit_finished = Signal()
 
@@ -88,14 +100,7 @@ class ColorCurve(QWidget):
             painter.drawLine(QPointF(point.x(), area.top() + 3),
                              QPointF(point.x(), area.bottom() - 3))
 
-        path = QPainterPath(points[0])
-        for start, end in zip(points, points[1:]):
-            distance = (end.x() - start.x()) / 3
-            path.cubicTo(
-                QPointF(start.x() + distance, start.y()),
-                QPointF(end.x() - distance, end.y()),
-                end,
-            )
+        path = smooth_path(points)
         line = QLinearGradient(points[0].x(), 0, points[-1].x(), 0)
         for index, color in enumerate(_STAGE_COLORS):
             line.setColorAt(index / (len(_STAGE_COLORS) - 1), QColor(color))

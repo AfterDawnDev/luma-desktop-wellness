@@ -18,6 +18,46 @@ from luma_desktop.ui.window import MainWindow
 
 
 class ReminderPopupTests(TestCase):
+    def test_overview_counts_down_by_seconds_and_pauses_on_the_actual_scheduler(self):
+        app = QApplication.instance() or QApplication(["luma-test", "-platform", "offscreen"])
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = AppPaths(root / "config", root / "local")
+            window = MainWindow(app_icon(), lambda: False)
+            self.addCleanup(window.deleteLater)
+            window.show()
+            app.processEvents()
+            start = datetime(2026, 12, 3, 12).astimezone()
+            elapsed = 0
+            runtime = ReminderRuntime(
+                paths, ReminderPreferences(short_minutes=1), window, clock=lambda: elapsed,
+                calendar=lambda: start + timedelta(seconds=elapsed),
+                sample_attention=lambda: (0, False),
+            )
+            runtime.timer.stop()
+            try:
+                self.assertEqual(runtime.timer.interval(), 1000)
+                self.assertEqual(window.overview.value("rest"), "01:00")
+                elapsed = 1
+                runtime.refresh()
+                self.assertEqual(window.overview.value("rest"), "00:59")
+                window.overview._hero_pause.click()
+                elapsed = 9
+                runtime.refresh()
+                self.assertTrue(runtime.scheduler.paused)
+                self.assertEqual(window.overview.value("rest"), "00:59")
+
+                window.pause.click()
+                elapsed = 10
+                runtime.refresh()
+                self.assertFalse(runtime.scheduler.paused)
+                self.assertEqual(window.overview.value("rest"), "00:58")
+                window.hide()
+                runtime.refresh()
+                self.assertEqual(runtime.timer.interval(), 2000)
+            finally:
+                runtime.close()
+
     def test_grouped_popup_completes_rest_and_water_and_saves_history(self):
         self.qt = QApplication.instance() or QApplication(["luma-test", "-platform", "offscreen"])
         self.assertEqual(self.qt.platformName(), "offscreen")

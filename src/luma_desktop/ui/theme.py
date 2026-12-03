@@ -18,6 +18,8 @@ MUTED = "#655951"
 BORDER = "#ECE1D8"
 FIELD_BORDER = "#D9C9BD"
 WATER = "#3070C3"
+WATER_FILL = "#4AA2F5"
+TIMER_ORANGE = "#F99123"
 ASSETS = (Path(__file__).parent / "assets").as_posix()
 
 STYLESHEET = f"""
@@ -45,13 +47,16 @@ QMenu::separator {{
 }}
 
 QLabel[role="heading"] {{ font-size: 29px; font-weight: 700; }}
+QLabel[role="greeting"] {{ font-size: 33px; font-weight: 700; }}
+QLabel[role="brandName"] {{ font-size: 23px; font-weight: 700; }}
+QLabel[role="countdown"] {{ font-size: 42px; font-weight: 700; }}
+QLabel[role="pauseMark"] {{ background: {SURFACE}; border-radius: 10px; }}
 QLabel[role="caption"] {{ color: {MUTED}; font-size: 12px; }}
 QLabel[role="subtitle"] {{ color: {MUTED}; font-size: 15px; }}
 QLabel[role="value"] {{ font-size: 15px; }}
 QLabel[muted="true"] {{ color: {MUTED}; }}
 QLabel[role="section"] {{ font-size: 17px; font-weight: 700; }}
-QLabel[role="reminderLabel"] {{ font-size: 15px; font-weight: 600; }}
-QLabel[role="quickLabel"] {{ font-size: 16px; font-weight: 700; }}
+QLabel[role="reminderLabel"] {{ font-size: 16px; font-weight: 600; }}
 QLabel[role="temperatureChip"] {{ background: {SURFACE}; border-radius: 11px; padding: 5px 2px; }}
 QLabel[role="popupKind"] {{ background: {SELECTED}; color: {ACCENT}; border-radius: 9px;
                           font-weight: 700; padding: 4px 8px; }}
@@ -63,15 +68,19 @@ QFrame[role="card"] {{
     border: 1px solid {BORDER};
     border-radius: 18px;
 }}
-QFrame[role="upcoming"] {{ background: {SURFACE}; border-radius: 28px; }}
-QFrame[role="quickActions"] {{ background: {UTILITY}; border-radius: 24px; }}
 QFrame[role="rule"] {{ background: {BORDER}; }}
-QFrame[role="breakMark"] {{ background: {PRIMARY}; border-radius: 31px; }}
-QFrame[role="waterMark"] {{ background: #EAF3FF; border-radius: 21px; }}
-QFrame[role="focusMark"] {{ background: {CARD}; border-radius: 17px; }}
-QFrame[role="recordBreak"] {{ background: {SURFACE}; border-radius: 21px; }}
-QFrame[role="breakFocus"] {{ background: {SELECTED}; border-radius: 22px; }}
-QFrame[role="recordStrip"] {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 20px; }}
+QFrame[role="overviewRest"] {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {CARD}, stop:1 #FCE8CF);
+    border: 1px solid #F2E1CE;
+    border-radius: 23px;
+}}
+QFrame[role="overviewWater"] {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #F2F8FF, stop:1 #E6F0FC);
+    border: 1px solid #DFEAF6;
+    border-radius: 18px;
+}}
+QFrame[role="overviewWaterMark"] {{ background: #E0EEFD; border-radius: 11px; }}
+QFrame[role="overviewWarmMark"] {{ background: {SURFACE}; border-radius: 11px; }}
 QFrame[role="accentPanel"] {{ background: {SURFACE}; border-radius: 20px; }}
 
 #sections {{
@@ -118,20 +127,32 @@ QPushButton[role="primary"]:disabled {{ background: {SURFACE}; border-color: {SU
 QPushButton[role="ghost"] {{ background: transparent; border: none; color: {MUTED}; }}
 QPushButton[role="ghost"]:hover {{ color: {ACCENT}; }}
 QPushButton[role="ghost"]:focus {{ border: 1px solid {ACCENT}; }}
-QPushButton[role="pause"] {{ border-radius: 19px; padding: 7px 12px; font-weight: 700; }}
 QPushButton[role="mode"] {{ min-height: 26px; padding: 4px 14px; font-weight: 600; }}
-QPushButton[role="pause"]:checked, QPushButton[role="mode"]:checked {{
+QPushButton[role="mode"]:checked {{
     background: {SELECTED};
     color: {ACCENT};
     border-color: {FIELD_BORDER};
 }}
-QPushButton[role="pause"]:checked:focus, QPushButton[role="mode"]:checked:focus {{
+QPushButton[role="mode"]:checked:focus {{
     border-color: {ACCENT};
 }}
 
-QProgressBar[role="waterProgress"] {{ background: {UTILITY}; border: none; border-radius: 4px;
-                                     min-height: 8px; max-height: 8px; }}
-QProgressBar[role="waterProgress"]::chunk {{ background: {WATER}; border-radius: 4px; }}
+QPushButton[role="ringPause"] {{ background: #FFF6EA; border: 1px solid #EFDCC6;
+                                border-radius: 13px; padding: 0; }}
+QPushButton[role="ringPause"]:hover {{ background: {CARD}; border-color: {PRIMARY}; }}
+QPushButton[role="ringPause"]:focus {{ border-color: {ACCENT}; }}
+QPushButton[role="overviewPause"] {{ border-radius: 18px; text-align: left; padding-left: 69px;
+                                    font-size: 17px; font-weight: 700; }}
+QPushButton[role="overviewPause"]:checked {{ background: {SURFACE}; }}
+QPushButton[role="overviewPause"]:checked QLabel[role="pauseMark"] {{ background: {SELECTED}; }}
+
+QProgressBar[role="waterProgress"], QProgressBar[role="restProgress"] {{
+    border: none; border-radius: 5px; min-height: 10px; max-height: 10px;
+}}
+QProgressBar[role="waterProgress"] {{ background: #D8E8FA; }}
+QProgressBar[role="waterProgress"]::chunk {{ background: {WATER_FILL}; border-radius: 5px; }}
+QProgressBar[role="restProgress"] {{ background: #FBE9D7; }}
+QProgressBar[role="restProgress"]::chunk {{ background: {TIMER_ORANGE}; border-radius: 5px; }}
 
 QSpinBox, QLineEdit, QTimeEdit {{
     background: {CARD};

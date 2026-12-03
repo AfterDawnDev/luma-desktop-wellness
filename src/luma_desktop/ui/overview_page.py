@@ -1,16 +1,20 @@
-"""The main overview, showing live reminders, records and quick actions."""
+"""The overview for live reminders, today's counts, and quick actions."""
 
 from html import escape
 
-from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtCore import QSignalBlocker, QSize, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSpacerItem, QVBoxLayout, QWidget,
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget,
 )
 
+from luma_desktop.reminders.scheduler import Snapshot
+from luma_desktop.storage.preferences import DisplayPreferences
 from luma_desktop.ui.controls import ToggleSwitch
 from luma_desktop.ui.icons import glyph
-from luma_desktop.ui.theme import ACCENT, CARD, WATER
+from luma_desktop.ui.overview_graphics import CountdownRing, RestCard, TemperaturePreview
+from luma_desktop.ui.page import card
+from luma_desktop.ui.theme import ACCENT, MUTED, TIMER_ORANGE, WATER
 
 
 def _label(text: str = "", role: str = "") -> QLabel:
@@ -20,207 +24,252 @@ def _label(text: str = "", role: str = "") -> QLabel:
     return label
 
 
-def _frame(role: str) -> QFrame:
+def _mark(icon: str, size: int, role: str, color: str) -> QFrame:
     frame = QFrame()
     frame.setProperty("role", role)
-    return frame
-
-
-def _rule(height: int) -> QFrame:
-    frame = _frame("rule")
-    frame.setFixedSize(1, height)
-    return frame
-
-
-def _mark(icon: str, size: int, role: str, color: str) -> QFrame:
-    frame = _frame(role)
     frame.setFixedSize(size, size)
     layout = QHBoxLayout(frame)
     layout.setContentsMargins(0, 0, 0, 0)
-    symbol = _label()
+    symbol = QLabel()
     symbol.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    symbol.setPixmap(glyph(icon, 28 if size > 30 else 18, color))
+    symbol.setPixmap(glyph(icon, 30 if size >= 50 else 23, color))
     layout.addWidget(symbol)
     return frame
 
 
+def _progress(name: str, role: str) -> QProgressBar:
+    progress = QProgressBar()
+    progress.setProperty("role", role)
+    progress.setTextVisible(False)
+    progress.setAccessibleName(name)
+    progress.setMinimumWidth(38)
+    return progress
+
+
 def _number(label: QLabel, value: str, size: int) -> None:
-    """Use a smaller unit or fallback status next to the prominent number."""
     number, separator, unit = value.partition(" ")
     if number.replace("/", "").isdigit() and separator:
         numerator, _, denominator = number.partition("/")
         if len(numerator) > 2 and unit != "K":
-            size = max(17, size * 2 // len(numerator))
-        suffix = f"/{denominator} {unit}" if denominator else f" {unit}"
+            size = max(16, size * 2 // len(numerator))
+        suffix = f" / {denominator} {unit}" if denominator else f" {unit}"
         html = (f'<nobr><span style="font-size:{size}px; font-weight:700">{escape(numerator)}</span>'
-                f'<span style="font-size:16px; font-weight:600">{escape(suffix)}</span></nobr>')
+                f'<span style="font-size:14px; font-weight:600">{escape(suffix)}</span></nobr>')
     else:
-        html = f'<span style="font-size:16px; font-weight:600">{escape(value)}</span>'
+        html = f'<span style="font-size:15px; font-weight:600">{escape(value)}</span>'
     if label.text() != html:
         label.setText(html)
         label.setAccessibleName(value)
 
 
-class OverviewPage(QWidget):
-    """Receives formatted reminder times and the underlying daily counts."""
+def _rest_time(seconds: int | None) -> str:
+    if seconds is None:
+        return "—"
+    minutes, remainder = divmod(seconds, 60)
+    if minutes >= 60:
+        hours, minutes = divmod(minutes, 60)
+        return f"{hours}:{minutes:02d}:{remainder:02d}"
+    return f"{minutes:02d}:{remainder:02d}"
 
+
+def _water_time(seconds: int | None) -> str:
+    if seconds is None:
+        return "时段外或停用"
+    if seconds == 0:
+        return "该喝水了"
+    if seconds < 60:
+        return f"{seconds} 秒"
+    return f"{(seconds + 59) // 60} 分钟"
+
+
+class OverviewPage(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self._values = dict.fromkeys(("display", "rest", "water", "today"), "—")
-        self._times = {}
-        self._records = {}
+        self._records: dict[str, QLabel] = {}
+        self._pause_icons = tuple(glyph(name, 23, TIMER_ORANGE, 3.4) for name in ("pause", "resume"))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        layout.addWidget(self._upcoming())
-        layout.addSpacing(24)
-        layout.addWidget(_label("今日记录", "section"))
-        layout.addSpacing(14)
-        layout.addWidget(self._today())
+        layout.setSpacing(12)
+        top = QWidget()
+        top.setMaximumHeight(280)
+        dashboard = QHBoxLayout(top)
+        dashboard.setContentsMargins(0, 0, 0, 0)
+        dashboard.setSpacing(12)
+        dashboard.addWidget(self._rest_card(), stretch=1)
+        right = QVBoxLayout()
+        right.setSpacing(12)
+        right.addWidget(self._hydration_card())
+        right.addWidget(self._today_card(), stretch=1)
+        dashboard.addLayout(right, stretch=1)
+        layout.addWidget(top, stretch=2)
+        layout.addWidget(self._display_card())
+        layout.addWidget(self._pause_action())
 
         self.history_status = _label(role="alert")
         self.history_status.setWordWrap(True)
         self.history_status.setTextFormat(Qt.TextFormat.PlainText)
         self.history_status.hide()
         layout.addWidget(self.history_status)
-        self._quick_gap = QSpacerItem(0, 24)
-        layout.addItem(self._quick_gap)
-        layout.addWidget(self._quick_actions())
-        layout.addStretch()
+        layout.addStretch(1)
+        self._set_pause_label(False)
 
-    def _upcoming(self) -> QFrame:
-        frame = _frame("upcoming")
-        layout = QHBoxLayout(frame)
-        layout.setContentsMargins(14, 14, 15, 14)
-        layout.setSpacing(14)
-        for key, title, icon in (
-            ("rest", "休息", "Break"),
-            ("water", "喝水", "Hydration"),
-        ):
-            group = _frame("breakFocus") if key == "rest" else QWidget()
-            row = QHBoxLayout(group)
-            row.setSpacing(12)
-            if key == "rest":
-                row.setContentsMargins(12, 12, 16, 12)
-                row.addWidget(_mark(icon, 62, "breakMark", CARD))
-            else:
-                row.setContentsMargins(0, 0, 0, 0)
-                layout.addWidget(_rule(46), alignment=Qt.AlignmentFlag.AlignVCenter)
-                row.addWidget(_mark(icon, 44, "waterMark", WATER))
-            info = QVBoxLayout()
-            info.setSpacing(2)
-            info.addWidget(_label(title, "reminderLabel"))
-            value = _label("—")
-            value.setWordWrap(True)
-            info.addWidget(value)
-            self._times[key] = value
-            row.addLayout(info, stretch=1)
-            layout.addWidget(group, stretch=3 if key == "rest" else 2)
-        layout.addWidget(_rule(46), alignment=Qt.AlignmentFlag.AlignVCenter)
-        focus = QHBoxLayout()
-        focus.setSpacing(8)
-        focus.addWidget(_mark("Focus", 35, "focusMark", "#5F783E"))
-        self._focus = _label("继续专注", "reminderLabel")
-        self._focus.setMinimumWidth(78)
-        focus.addWidget(self._focus)
-        layout.addLayout(focus, stretch=1)
+    def _rest_card(self) -> QFrame:
+        frame = RestCard()
+        row = QHBoxLayout(frame)
+        row.setContentsMargins(12, 10, 14, 10)
+        row.setSpacing(10)
+        self._ring = CountdownRing()
+        contents = QVBoxLayout(self._ring)
+        contents.setContentsMargins(0, 0, 0, 0)
+        contents.setSpacing(3)
+        contents.addStretch()
+        symbol = QLabel()
+        symbol.setPixmap(glyph("Break", 33))
+        contents.addWidget(symbol, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self._rest_title = _label("下次休息", "reminderLabel")
+        contents.addWidget(self._rest_title, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self._rest_value = _label("—", "countdown")
+        contents.addWidget(self._rest_value, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self._focus = _label("继续专注", "caption")
+        contents.addWidget(self._focus, alignment=Qt.AlignmentFlag.AlignHCenter)
+        contents.addStretch()
+        row.addWidget(self._ring, stretch=1)
+        rule = QFrame()
+        rule.setProperty("role", "rule")
+        rule.setFixedSize(1, 106)
+        row.addWidget(rule, alignment=Qt.AlignmentFlag.AlignVCenter)
+        self._hero_pause = QPushButton()
+        self._hero_pause.setProperty("role", "ringPause")
+        self._hero_pause.setFixedSize(43, 43)
+        self._hero_pause.setIconSize(QSize(24, 24))
+        row.addWidget(self._hero_pause, alignment=Qt.AlignmentFlag.AlignVCenter)
         return frame
 
-    def _today(self) -> QFrame:
-        frame = _frame("recordStrip")
-        layout = QHBoxLayout(frame)
-        layout.setContentsMargins(18, 13, 18, 13)
-        layout.setSpacing(18)
-        for icon, title, accent in (
-            ("Break", "休息", ACCENT), ("Hydration", "喝水", WATER),
-        ):
-            if self._records:
-                layout.addWidget(_rule(62), alignment=Qt.AlignmentFlag.AlignVCenter)
-            column = QVBoxLayout()
-            column.setSpacing(7)
-            group = QHBoxLayout()
-            group.setSpacing(12)
-            role = "waterMark" if icon == "Hydration" else "recordBreak"
-            group.addWidget(_mark(icon, 43, role, accent))
-            details = QVBoxLayout()
-            details.setSpacing(0)
-            details.addWidget(_label(title, "reminderLabel"))
-            count = _label("—")
-            details.addWidget(count)
-            group.addLayout(details, stretch=1)
-            column.addLayout(group)
-            if icon == "Hydration":
-                self._water_progress = QProgressBar()
-                self._water_progress.setProperty("role", "waterProgress")
-                self._water_progress.setTextVisible(False)
-                self._water_progress.setAccessibleName("今日喝水进度")
-                column.addWidget(self._water_progress)
-            else:
-                column.addStretch()
-            layout.addLayout(column, stretch=1)
-            self._records[icon] = count
+    def _hydration_card(self) -> QFrame:
+        row = QHBoxLayout()
+        row.setSpacing(9)
+        row.addWidget(_mark("Hydration", 44, "overviewWaterMark", WATER))
+        details = QVBoxLayout()
+        details.setSpacing(1)
+        details.addWidget(_label("补水", "reminderLabel"))
+        self._water_value = _label("—")
+        details.addWidget(self._water_value)
+        row.addLayout(details)
+        self._water_timer_progress = _progress("距离下次喝水的进度", "waterProgress")
+        row.addWidget(self._water_timer_progress, stretch=1)
+        frame = card(row)
+        frame.setProperty("role", "overviewWater")
+        frame.setMinimumHeight(88)
         return frame
 
-    def _quick_actions(self) -> QFrame:
-        frame = _frame("quickActions")
-        frame.setMinimumHeight(100)
-        layout = QHBoxLayout(frame)
-        layout.setContentsMargins(24, 20, 24, 20)
-        layout.setSpacing(16)
-        screen = _label()
-        screen.setPixmap(glyph("Display", 32))
-        layout.addWidget(screen)
+    def _today_card(self) -> QFrame:
+        self._rest_progress = _progress("今日已完成休息占已处理休息的比例", "restProgress")
+        self._water_progress = _progress("今日喝水目标进度", "waterProgress")
+        rows = QGridLayout()
+        rows.setHorizontalSpacing(8)
+        rows.setVerticalSpacing(8)
+        rows.setColumnStretch(3, 1)
+        for index, (icon, name, role, accent, progress) in enumerate((
+            ("Break", "休息", "overviewWarmMark", ACCENT, self._rest_progress),
+            ("Hydration", "补水", "overviewWaterMark", WATER, self._water_progress),
+        )):
+            rows.addWidget(_mark(icon, 34, role, accent), index, 0)
+            rows.addWidget(_label(name), index, 1)
+            self._records[icon] = _label("—")
+            rows.addWidget(self._records[icon], index, 2)
+            rows.addWidget(progress, index, 3)
+        return card(_label("今日记录", "section"), rows)
+
+    def _display_card(self) -> QFrame:
+        row = QHBoxLayout()
+        row.setSpacing(14)
+        row.addWidget(_mark("Display", 50, "overviewWarmMark", ACCENT))
         details = QVBoxLayout()
         details.setSpacing(2)
-        details.addWidget(_label("屏幕色温", "quickLabel"))
+        details.addWidget(_label("屏幕色温", "reminderLabel"))
         self._temperature = _label("—")
-        self._temperature.setWordWrap(True)
         details.addWidget(self._temperature)
-        layout.addLayout(details, stretch=1)
+        row.addLayout(details)
+        rule = QFrame()
+        rule.setProperty("role", "rule")
+        rule.setFixedSize(1, 43)
+        row.addWidget(rule, alignment=Qt.AlignmentFlag.AlignVCenter)
+        self._temperature_preview = TemperaturePreview()
+        row.addWidget(self._temperature_preview, stretch=1)
         self.color = ToggleSwitch("本次运行启用色温")
-        layout.addWidget(self.color)
-        layout.addSpacing(48)
-        layout.addWidget(_rule(44), alignment=Qt.AlignmentFlag.AlignVCenter)
-        layout.addSpacing(20)
+        row.addWidget(self.color)
+        return card(row)
+
+    def _pause_action(self) -> QPushButton:
         self.pause = QPushButton()
-        self.pause.setProperty("role", "pause")
         self.pause.setCheckable(True)
-        self.pause.setMinimumHeight(44)
-        self.pause.setMinimumWidth(148)
+        self.pause.setProperty("role", "overviewPause")
+        self.pause.setMinimumHeight(63)
         self.pause.toggled.connect(self._set_pause_label)
-        self._pause_icons = QIcon(glyph("pause", 18)), QIcon(glyph("resume", 18))
-        self._set_pause_label(False)
-        layout.addWidget(self.pause)
-        return frame
+        self._hero_pause.clicked.connect(self.pause.click)
+        overlay = QHBoxLayout(self.pause)
+        overlay.setContentsMargins(18, 0, 18, 0)
+        self._pause_mark = QLabel()
+        self._pause_mark.setFixedSize(38, 38)
+        self._pause_mark.setProperty("role", "pauseMark")
+        self._pause_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._pause_mark.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        overlay.addWidget(self._pause_mark)
+        overlay.addStretch()
+        arrow = QLabel()
+        arrow.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        arrow.setPixmap(glyph("next", 16, MUTED))
+        overlay.addWidget(arrow)
+        return self.pause
 
     def _set_pause_label(self, paused: bool) -> None:
-        self.pause.setText("恢复提醒" if paused else "暂停提醒")
-        self.pause.setIcon(self._pause_icons[paused])
+        text = "恢复提醒" if paused else "暂停提醒"
+        self.pause.setText(text)
+        self._pause_mark.setPixmap(self._pause_icons[paused])
+        self._hero_pause.setIcon(QIcon(self._pause_icons[paused]))
+        self._hero_pause.setAccessibleName(text)
+        self._hero_pause.setToolTip(text)
 
     def present(
-        self, display: str, rest: str, water: str, *,
-        rests: int, drinks: int, goal: int, history_issue: str = "", focus: str = "继续专注",
+        self, display: str, state: Snapshot, *, rests: int, drinks: int, goal: int,
+        responded_rests: int = 0, history_issue: str = "", focus: str = "继续专注",
     ) -> None:
+        resting = state.resting is not None
+        rest = _rest_time(state.rest_seconds if resting else state.seconds_to_break)
+        water = _water_time(state.seconds_to_water)
         self._values.update(display=display, rest=rest, water=water)
-        for name, label in self._times.items():
-            _number(label, self._values[name], 48 if name == "rest" else 36)
-        if self._focus.text() != focus:
-            self._focus.setText(focus)
+        self._rest_value.setText(rest)
+        self._rest_title.setText("本次休息剩余" if resting else "下次休息")
+        if resting:
+            focus = "休息结束" if state.rest_seconds == 0 else "休息中"
+        elif state.seconds_to_break is None and focus == "继续专注":
+            focus = "休息提醒已停用"
+        elif state.seconds_to_break == 0 and focus == "继续专注":
+            focus = "该休息了"
+        self._focus.setText(focus)
+        self._ring.set_progress(state.break_progress)
+
+        _number(self._water_value, water, 32)
+        self._water_timer_progress.setValue(round(100 * state.water_progress))
         temperature = display.removeprefix("色温目标 ").removeprefix("色温 ").partition("（")[0]
-        _number(self._temperature, temperature, 29)
+        _number(self._temperature, temperature, 33)
         self._temperature.setToolTip(display)
 
-        _number(self._records["Break"], f"{rests} 次", 29)
-        _number(self._records["Hydration"], f"{drinks}/{goal} 次", 29)
+        _number(self._records["Break"], f"{rests} 次", 23)
+        _number(self._records["Hydration"], f"{drinks}/{goal} 次", 23)
+        self._rest_progress.setMaximum(max(responded_rests, 1))
+        self._rest_progress.setValue(min(rests, responded_rests))
         self._water_progress.setMaximum(goal)
         self._water_progress.setValue(min(drinks, goal))
         self._values["today"] = f"休息 {rests} 次  ·  喝水 {drinks}/{goal} 次"
         if self.history_status.text() != history_issue:
             self.history_status.setText(history_issue)
             self.history_status.setVisible(bool(history_issue))
-            self._quick_gap.changeSize(0, 10 if history_issue else 24)
-            self.layout().invalidate()
+
+    def set_display_preferences(self, preferences: DisplayPreferences) -> None:
+        self._temperature_preview.set_preferences(preferences)
 
     def value(self, key: str) -> str:
         return self._values[key]

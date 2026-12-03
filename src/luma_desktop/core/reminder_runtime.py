@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from luma_desktop.platform.windows_attention import attention
 from luma_desktop.reminders.scheduler import Action, Kind, ReminderScheduler
-from luma_desktop.storage.history import DailyTotals, ReminderHistory, completed_rests
+from luma_desktop.storage.history import DailyTotals, ReminderHistory, rest_count
 from luma_desktop.storage.paths import AppPaths
 from luma_desktop.storage.preferences import ReminderPreferences
 from luma_desktop.ui.reminder_popup import ReminderPopup
@@ -41,6 +41,7 @@ class ReminderRuntime:
         self._history = None
         self._day = None
         self._counts = {}
+        self._responded = {}
         self._history_issue = ""
         self._display_status = "色温关闭"
         self._suspended = False
@@ -94,6 +95,7 @@ class ReminderRuntime:
                 log.warning("Could not record reminder outcome", exc_info=True)
         if action == Action.COMPLETE:
             self._counts[kind] = self._counts.get(kind, 0) + 1
+        self._responded[kind] = self._responded.get(kind, 0) + 1
         self.scheduler.resolve(kind, action)
         self.refresh()
         if self.history_changed is not None:
@@ -119,23 +121,27 @@ class ReminderRuntime:
             return
         self._day = now.date()
         self._counts = {}
+        self._responded = {}
         if self._history is not None:
             try:
-                self._counts = self._history.completed(self._day)
+                totals = self._history.daily_totals(self._day, self._day).get(self._day, DailyTotals())
+                self._counts = totals.completed
+                self._responded = totals.responded
             except sqlite3.Error:
                 log.warning("Could not read reminder totals", exc_info=True)
                 self._history_issue = "暂时无法读取已保存的提醒记录。"
 
     def refresh(self) -> None:
+        refresh_ms = 1000 if self.window.overview.isVisible() else 2000
+        if self.timer.interval() != refresh_ms:
+            self.timer.setInterval(refresh_ms)
         now = self.calendar()
         idle, suppress = (float("inf"), True) if self._suspended else self.sample_attention()
         state = self.scheduler.tick(self.clock(), now, idle=idle, suppress=suppress)
         self._load_day(now)
         self.popup.present(state)
-        rests = completed_rests(self._counts)
+        rests = rest_count(self._counts)
         water = self._counts.get(Kind.HYDRATION, 0)
-        next_rest = _remaining(state.seconds_to_break)
-        next_water = _remaining(state.seconds_to_water)
         if self.scheduler.paused:
             focus = "提醒已暂停"
         elif idle >= self.scheduler.IDLE_LIMIT:
@@ -145,9 +151,9 @@ class ReminderRuntime:
         else:
             focus = "休息中" if state.resting else "继续专注"
         self.window.overview.present(
-            self._display_status, next_rest, next_water,
+            self._display_status, state,
             rests=rests, drinks=water, goal=self.scheduler.water.daily_goal,
-            history_issue=self._history_issue, focus=focus,
+            responded_rests=rest_count(self._responded), history_issue=self._history_issue, focus=focus,
         )
 
     def close(self) -> None:
@@ -155,11 +161,3 @@ class ReminderRuntime:
         self.popup.hide()
         if self._history is not None:
             self._history.close()
-
-
-def _remaining(seconds: int | None) -> str:
-    if seconds is None:
-        return "停用或时段外"
-    if seconds == 0:
-        return "已到时间"
-    return f"{(seconds + 59) // 60} 分钟"

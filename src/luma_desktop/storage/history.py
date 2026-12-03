@@ -8,8 +8,8 @@ import sqlite3
 from luma_desktop.reminders.scheduler import Action, BREAK_KINDS, Kind
 
 
-def completed_rests(counts: dict[Kind, int]) -> int:
-    """Group existing activity records with completed breaks for display."""
+def rest_count(counts: dict[Kind, int]) -> int:
+    """Count short breaks, long breaks, and legacy activity reminders."""
     return sum(counts.get(kind, 0) for kind in (*BREAK_KINDS, Kind.ACTIVITY))
 
 

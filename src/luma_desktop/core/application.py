@@ -104,6 +104,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     reminders.history_changed = insights.refresh
     display_page = DisplayPage(settings.display)
     window.add_section("Display", display_page, index=1, fill=True)
+    window.overview.set_display_preferences(settings.display)
     window.set_dim_level(settings.display.dim_percent)
 
     def show_display_summary(summary: str) -> None:
@@ -168,6 +169,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
             return
         if save_preferences(replace(settings, display=proposed)):
             display.configure(proposed)
+            window.overview.set_display_preferences(proposed)
         display_page.load(settings.display)
         window.set_dim_level(settings.display.dim_percent)
 
