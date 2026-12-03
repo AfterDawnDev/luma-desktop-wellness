@@ -5,15 +5,18 @@ from unittest import TestCase, skipUnless
 from unittest.mock import Mock, patch
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, Qt, QTimer
+from PySide6.QtGui import QColor
 from PySide6.QtTest import QSignalSpy, QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from luma_desktop.core.application import _run_session, run_application
 from luma_desktop.display.schedule import GUANGDONG_SCHEDULE
 from luma_desktop.storage.paths import AppPaths
 from luma_desktop.storage.settings import Settings, SettingsStore
+from luma_desktop.system.tray import TrayIcon
 from luma_desktop.ui.branding import app_icon
 from luma_desktop.ui.display_page import DisplayPage
+from luma_desktop.ui.theme import CARD, apply_theme
 from luma_desktop.ui.window import MainWindow
 
 
@@ -35,6 +38,27 @@ class DesktopApplicationTests(TestCase):
 
         window.show_front()
         self.assertTrue(window.isVisible())
+
+    def test_tray_menu_has_a_rounded_light_card_and_only_opens_or_exits(self):
+        self.addCleanup(self.app.setStyleSheet, self.app.styleSheet())
+        apply_theme(self.app)
+        icon = app_icon()
+        window = MainWindow(icon, can_hide=lambda: True)
+        self.addCleanup(window.deleteLater)
+        open_window, quit_app = Mock(), Mock()
+        tray = TrayIcon(icon, window, open_window, quit_app)
+        menu = tray.contextMenu()
+        menu.ensurePolished()
+        menu.resize(menu.sizeHint())
+        background = menu.grab().toImage()
+        self.assertEqual(background.pixelColor(0, 0).alpha(), 0)
+        self.assertEqual(background.pixelColor(8, 8), QColor(CARD))
+        self.assertEqual([action.text() for action in menu.actions()], ["打开 Luma", "退出 Luma"])
+        tray.activated.emit(QSystemTrayIcon.ActivationReason.Trigger)
+        menu.actions()[0].trigger()
+        menu.actions()[1].trigger()
+        self.assertEqual(open_window.call_count, 2)
+        quit_app.assert_called_once_with()
 
     def test_display_edits_persist_independently_with_color_and_dimming_off(self):
         with TemporaryDirectory() as directory:

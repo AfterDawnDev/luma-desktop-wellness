@@ -96,7 +96,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     controls = ReminderSettings(settings.reminders)
     window.add_section("Break", controls.break_page)
     window.add_section("Hydration", controls.water_page)
-    reminders = ReminderRuntime(paths, settings.reminders, window, tray)
+    reminders = ReminderRuntime(paths, settings.reminders, window)
     insights = InsightsPage(
         reminders.weekly_totals, lambda: reminders.scheduler.water.daily_goal,
     )
@@ -108,14 +108,11 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
 
     def show_display_summary(summary: str) -> None:
         enabled = display_page.enabled.isChecked()
-        tray.color.setChecked(enabled)
         window.overview.set_color(enabled)
         display_page.set_summary(summary)
         reminders.display_status(summary)
 
     display = DisplayRuntime(app, display_page, window.dim_enabled, paths, settings.display, show_display_summary)
-    tray.color.toggled.connect(display_page.enabled.setChecked)
-    display_page.enabled.toggled.connect(tray.color.setChecked)
     window.overview.color.toggled.connect(display_page.enabled.setChecked)
     display_page.enabled.toggled.connect(window.overview.set_color)
 
@@ -178,7 +175,6 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     window.dim_enabled.setEnabled(writable)
     window.dim_level.setEnabled(writable)
     window.overview.color.setEnabled(writable)
-    tray.color.setEnabled(writable)
     display_page.changed.connect(lambda: save_display(
         replace(display_page.values(), dim_percent=settings.display.dim_percent)
     ))

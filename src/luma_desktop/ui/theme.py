@@ -30,6 +30,15 @@ QWidget {{
 #mainWindow, QDialog {{ background: {PAGE}; }}
 #navigationRail {{ background: {SIDEBAR}; border-right: 1px solid {UTILITY}; }}
 
+QMenu {{
+    background: {CARD};
+    border: 1px solid {FIELD_BORDER};
+    border-radius: 9px;
+    padding: 5px;
+}}
+QMenu::item {{ padding: 6px 14px; border-radius: 5px; }}
+QMenu::item:selected {{ background: {SELECTED}; }}
+
 QLabel[role="heading"] {{ font-size: 29px; font-weight: 700; }}
 QLabel[role="caption"] {{ color: {MUTED}; font-size: 12px; }}
 QLabel[role="subtitle"] {{ color: {MUTED}; font-size: 15px; }}

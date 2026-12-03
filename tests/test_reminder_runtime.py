@@ -12,7 +12,6 @@ from luma_desktop.reminders.scheduler import Action, Kind
 from luma_desktop.storage.history import ReminderHistory
 from luma_desktop.storage.paths import AppPaths
 from luma_desktop.storage.preferences import ReminderPreferences
-from luma_desktop.system.tray import TrayIcon
 from luma_desktop.ui.branding import app_icon
 from luma_desktop.ui.reminder_popup import BREAK_PROMPTS
 from luma_desktop.ui.window import MainWindow
@@ -27,12 +26,11 @@ class ReminderPopupTests(TestCase):
             paths = AppPaths(root / "config", root / "local")
             icon = app_icon()
             window = MainWindow(icon, lambda: False)
-            tray = TrayIcon(icon, window, window.show_front, self.qt.quit)
             preferences = ReminderPreferences(short_minutes=1, long_minutes=10, water_minutes=1)
             start = datetime(2026, 11, 30, 12, 30).astimezone()
             elapsed = 0
             runtime = ReminderRuntime(
-                paths, preferences, window, tray, clock=lambda: elapsed,
+                paths, preferences, window, clock=lambda: elapsed,
                 calendar=lambda: start + timedelta(seconds=elapsed),
                 sample_attention=lambda: (0, False),
             )
@@ -76,7 +74,6 @@ class ReminderPopupTests(TestCase):
             paths = AppPaths(root / "config", root / "local")
             icon = app_icon()
             window = MainWindow(icon, lambda: False)
-            tray = TrayIcon(icon, window, window.show_front, self.qt.quit)
             preferences = ReminderPreferences(short_minutes=1, long_minutes=10, water_enabled=False)
             start = datetime(2026, 11, 30, 12, 30).astimezone()
             history = ReminderHistory(paths.database)
@@ -86,7 +83,7 @@ class ReminderPopupTests(TestCase):
                 history.close()
             elapsed = 0
             runtime = ReminderRuntime(
-                paths, preferences, window, tray, clock=lambda: elapsed,
+                paths, preferences, window, clock=lambda: elapsed,
                 calendar=lambda: start + timedelta(seconds=elapsed),
                 sample_attention=lambda: (0, False),
             )

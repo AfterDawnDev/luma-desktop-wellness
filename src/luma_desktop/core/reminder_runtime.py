@@ -22,13 +22,12 @@ log = logging.getLogger("luma_desktop")
 
 class ReminderRuntime:
     def __init__(
-        self, paths: AppPaths, preferences: ReminderPreferences, window, tray, *,
+        self, paths: AppPaths, preferences: ReminderPreferences, window, *,
         sample_attention: Callable[[], tuple[float, bool]] | None = None,
         clock: Callable[[], float] = time.monotonic,
         calendar: Callable[[], datetime] = lambda: datetime.now().astimezone(),
     ) -> None:
         self.window = window
-        self.tray = tray
         self.clock = clock
         self.calendar = calendar
         self.scheduler = ReminderScheduler(*preferences.policies())
@@ -39,7 +38,6 @@ class ReminderRuntime:
         self.popup.respond.connect(self._respond)
         self.popup.start_rest.connect(self._start_rest)
         self.window.pause.toggled.connect(self._pause)
-        self.tray.pause_requested.connect(self._pause)
         self._history = None
         self._day = None
         self._counts = {}
@@ -77,9 +75,6 @@ class ReminderRuntime:
     def _pause(self, paused: bool) -> None:
         self.scheduler.paused = paused
         self.window.overview.set_paused(paused)
-        previous = self.tray.pause.blockSignals(True)
-        self.tray.pause.setChecked(paused)
-        self.tray.pause.blockSignals(previous)
         self.refresh()
 
     def _start_rest(self, kind: Kind) -> None:
@@ -142,18 +137,13 @@ class ReminderRuntime:
         next_rest = _remaining(state.seconds_to_break)
         next_water = _remaining(state.seconds_to_water)
         if self.scheduler.paused:
-            summary = "提醒已暂停"
-            focus = summary
+            focus = "提醒已暂停"
         elif idle >= self.scheduler.IDLE_LIMIT:
-            summary = "离开电脑期间暂停计时"
             focus = "暂离电脑"
         elif suppress:
-            summary = "免打扰期间暂不弹出提醒"
             focus = "免打扰"
         else:
-            summary = f"下次休息 {next_rest}  ·  下次喝水 {next_water}"
             focus = "休息中" if state.resting else "继续专注"
-        self.tray.next_reminder.setText(summary)
         self.window.overview.present(
             self._display_status, next_rest, next_water,
             rests=rests, drinks=water, goal=self.scheduler.water.daily_goal,
