@@ -38,6 +38,11 @@ QMenu {{
 }}
 QMenu::item {{ padding: 6px 14px; border-radius: 5px; }}
 QMenu::item:selected {{ background: {SELECTED}; }}
+QMenu::separator {{
+    height: 1px;
+    margin: 3px 8px;
+    border-top: 1px dashed {FIELD_BORDER};
+}}
 
 QLabel[role="heading"] {{ font-size: 29px; font-weight: 700; }}
 QLabel[role="caption"] {{ color: {MUTED}; font-size: 12px; }}

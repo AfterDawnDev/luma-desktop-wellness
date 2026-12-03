@@ -20,6 +20,7 @@ class TrayIcon(QSystemTrayIcon):
         self._menu.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self._menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self._menu.addAction("打开 Luma", open_window)
+        self._menu.addSeparator()
         self._menu.addAction("退出 Luma", quit_app)
         self.setContextMenu(self._menu)
         self.activated.connect(self._on_activated)
