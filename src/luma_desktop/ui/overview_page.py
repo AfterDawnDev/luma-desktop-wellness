@@ -3,9 +3,10 @@
 from html import escape
 
 from PySide6.QtCore import QSignalBlocker, QSize, Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget,
+    QFrame, QGraphicsDropShadowEffect, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QPushButton,
+    QVBoxLayout, QWidget,
 )
 
 from luma_desktop.reminders.scheduler import Snapshot
@@ -90,22 +91,29 @@ class OverviewPage(QWidget):
         self._pause_icons = tuple(glyph(name, 23, TIMER_ORANGE, 3.4) for name in ("pause", "resume"))
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
-        top = QWidget()
-        top.setMaximumHeight(280)
-        dashboard = QHBoxLayout(top)
+        layout.setContentsMargins(5, 2, 7, 14)
+        layout.setSpacing(16)
+        dashboard = QHBoxLayout()
         dashboard.setContentsMargins(0, 0, 0, 0)
-        dashboard.setSpacing(12)
-        dashboard.addWidget(self._rest_card(), stretch=1)
+        dashboard.setSpacing(17)
+        rest_card = self._rest_card()
+        dashboard.addWidget(rest_card, stretch=1)
         right = QVBoxLayout()
-        right.setSpacing(12)
-        right.addWidget(self._hydration_card())
-        right.addWidget(self._today_card(), stretch=1)
+        right.setSpacing(16)
+        hydration_card, today_card = self._hydration_card(), self._today_card()
+        right.addWidget(hydration_card)
+        right.addWidget(today_card, stretch=1)
         dashboard.addLayout(right, stretch=1)
-        layout.addWidget(top, stretch=2)
-        layout.addWidget(self._display_card())
-        layout.addWidget(self._pause_action())
+        layout.addLayout(dashboard, stretch=3)
+        display_card, pause = self._display_card(), self._pause_action()
+        layout.addWidget(display_card)
+        layout.addWidget(pause)
+        for panel in (rest_card, hydration_card, today_card, display_card, pause):
+            shadow = QGraphicsDropShadowEffect(panel)
+            shadow.setBlurRadius(19)
+            shadow.setOffset(0, 5)
+            shadow.setColor(QColor("#283F2718"))
+            panel.setGraphicsEffect(shadow)
 
         self.history_status = _label(role="alert")
         self.history_status.setWordWrap(True)
@@ -118,8 +126,8 @@ class OverviewPage(QWidget):
     def _rest_card(self) -> QFrame:
         frame = RestCard()
         row = QHBoxLayout(frame)
-        row.setContentsMargins(12, 10, 14, 10)
-        row.setSpacing(10)
+        row.setContentsMargins(15, 12, 17, 12)
+        row.setSpacing(12)
         self._ring = CountdownRing()
         contents = QVBoxLayout(self._ring)
         contents.setContentsMargins(0, 0, 0, 0)
@@ -161,7 +169,7 @@ class OverviewPage(QWidget):
         row.addWidget(self._water_timer_progress, stretch=1)
         frame = card(row)
         frame.setProperty("role", "overviewWater")
-        frame.setMinimumHeight(88)
+        frame.setMinimumHeight(90)
         return frame
 
     def _today_card(self) -> QFrame:
@@ -180,11 +188,13 @@ class OverviewPage(QWidget):
             self._records[icon] = _label("—")
             rows.addWidget(self._records[icon], index, 2)
             rows.addWidget(progress, index, 3)
-        return card(_label("今日记录", "section"), rows)
+        frame = card(_label("今日记录", "section"), rows)
+        frame.setProperty("role", "overviewGlass")
+        return frame
 
     def _display_card(self) -> QFrame:
         row = QHBoxLayout()
-        row.setSpacing(14)
+        row.setSpacing(16)
         row.addWidget(_mark("Display", 50, "overviewWarmMark", ACCENT))
         details = QVBoxLayout()
         details.setSpacing(2)
@@ -200,7 +210,10 @@ class OverviewPage(QWidget):
         row.addWidget(self._temperature_preview, stretch=1)
         self.color = ToggleSwitch("本次运行启用色温")
         row.addWidget(self.color)
-        return card(row)
+        frame = card(row)
+        frame.setProperty("role", "overviewGlass")
+        frame.layout().setContentsMargins(21, 15, 21, 15)
+        return frame
 
     def _pause_action(self) -> QPushButton:
         self.pause = QPushButton()

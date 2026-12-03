@@ -70,14 +70,22 @@ QFrame[role="card"] {{
 }}
 QFrame[role="rule"] {{ background: {BORDER}; }}
 QFrame[role="overviewRest"] {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {CARD}, stop:1 #FCE8CF);
-    border: 1px solid #F2E1CE;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(255,255,255,240),
+                                stop:0.48 rgba(255,248,239,224), stop:1 rgba(252,227,195,217));
+    border: 1px solid rgba(255,255,255,242);
     border-radius: 23px;
 }}
 QFrame[role="overviewWater"] {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #F2F8FF, stop:1 #E6F0FC);
-    border: 1px solid #DFEAF6;
-    border-radius: 18px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(246,251,255,244),
+                                stop:1 rgba(222,237,253,221));
+    border: 1px solid rgba(255,255,255,245);
+    border-radius: 21px;
+}}
+QFrame[role="overviewGlass"], QPushButton[role="overviewPause"] {{
+    background: qlineargradient(x1:0, y1:0, x2:0.72, y2:1, stop:0 rgba(255,255,255,242),
+                                stop:1 rgba(252,245,238,210));
+    border: 1px solid rgba(255,255,255,248);
+    border-radius: 21px;
 }}
 QFrame[role="overviewWaterMark"] {{ background: #E0EEFD; border-radius: 11px; }}
 QFrame[role="overviewWarmMark"] {{ background: {SURFACE}; border-radius: 11px; }}
@@ -141,7 +149,7 @@ QPushButton[role="ringPause"] {{ background: #FFF6EA; border: 1px solid #EFDCC6;
                                 border-radius: 13px; padding: 0; }}
 QPushButton[role="ringPause"]:hover {{ background: {CARD}; border-color: {PRIMARY}; }}
 QPushButton[role="ringPause"]:focus {{ border-color: {ACCENT}; }}
-QPushButton[role="overviewPause"] {{ border-radius: 18px; text-align: left; padding-left: 69px;
+QPushButton[role="overviewPause"] {{ text-align: left; padding-left: 69px;
                                     font-size: 17px; font-weight: 700; }}
 QPushButton[role="overviewPause"]:checked {{ background: {SURFACE}; }}
 QPushButton[role="overviewPause"]:checked QLabel[role="pauseMark"] {{ background: {SELECTED}; }}

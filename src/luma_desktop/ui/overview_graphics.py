@@ -3,7 +3,7 @@
 from math import cos, sin, tau
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QWidget
 
 from luma_desktop.storage.preferences import DisplayPreferences
@@ -118,13 +118,20 @@ class TemperaturePreview(QWidget):
         tint.setColorAt(0, QColor("#60439CFA"))
         tint.setColorAt(.62, QColor("#65FFB24F"))
         tint.setColorAt(1, QColor("#38FFB24F"))
-        painter.fillPath(fill, tint)
+        scale = self.devicePixelRatioF()
+        shade = QPixmap(self.size() * scale)
+        shade.setDevicePixelRatio(scale)
+        shade.fill(Qt.GlobalColor.transparent)
+        wash = QPainter(shade)
+        wash.setRenderHint(QPainter.RenderHint.Antialiasing)
+        wash.fillPath(fill, tint)
         fade = QLinearGradient(0, area.top(), 0, self.height())
-        invisible = QColor(CARD)
-        invisible.setAlpha(0)
-        fade.setColorAt(0, invisible)
-        fade.setColorAt(1, QColor(CARD))
-        painter.fillPath(fill, fade)
+        fade.setColorAt(0, Qt.GlobalColor.black)
+        fade.setColorAt(1, Qt.GlobalColor.transparent)
+        wash.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+        wash.fillRect(self.rect(), fade)
+        wash.end()
+        painter.drawPixmap(0, 0, shade)
 
         stroke = QLinearGradient(area.topLeft(), area.topRight())
         stroke.setColorAt(0, QColor(WATER_FILL))

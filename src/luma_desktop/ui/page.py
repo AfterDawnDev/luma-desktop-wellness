@@ -40,7 +40,7 @@ class Page(QWidget):
         if artwork is not None:
             heading_row.addWidget(artwork)
         outer.addWidget(header)
-        outer.addSpacing(22 if title_art is not None else 16)
+        outer.addSpacing(25 if title_art is not None else 16)
         self.body = QVBoxLayout()
         self.body.setSpacing(14)
         outer.addLayout(self.body, stretch=1)
