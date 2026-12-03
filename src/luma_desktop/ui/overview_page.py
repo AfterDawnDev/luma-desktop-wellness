@@ -15,7 +15,7 @@ from luma_desktop.ui.controls import ToggleSwitch
 from luma_desktop.ui.icons import glyph
 from luma_desktop.ui.overview_graphics import CountdownRing, RestCard, TemperaturePreview
 from luma_desktop.ui.page import card
-from luma_desktop.ui.theme import ACCENT, MUTED, TIMER_ORANGE, WATER
+from luma_desktop.ui.theme import ACCENT, ACTION_GAP, ACTION_INSET, ACTION_MARK, MUTED, TIMER_ORANGE, WATER
 
 
 def _label(text: str = "", role: str = "") -> QLabel:
@@ -162,7 +162,7 @@ class OverviewPage(QWidget):
         details = QVBoxLayout()
         details.setSpacing(1)
         details.addWidget(_label("补水", "reminderLabel"))
-        self._water_value = _label("—")
+        self._water_value = _label("—", "homeNumber")
         details.addWidget(self._water_value)
         row.addLayout(details)
         self._water_timer_progress = _progress("距离下次喝水的进度", "waterProgress")
@@ -185,21 +185,24 @@ class OverviewPage(QWidget):
         )):
             rows.addWidget(_mark(icon, 34, role, accent), index, 0)
             rows.addWidget(_label(name), index, 1)
-            self._records[icon] = _label("—")
+            self._records[icon] = _label("—", "homeNumber")
             rows.addWidget(self._records[icon], index, 2)
             rows.addWidget(progress, index, 3)
         frame = card(_label("今日记录", "section"), rows)
         frame.setProperty("role", "overviewGlass")
+        frame.layout().setContentsMargins(18, 10, 18, 10)
         return frame
 
     def _display_card(self) -> QFrame:
         row = QHBoxLayout()
-        row.setSpacing(16)
-        row.addWidget(_mark("Display", 50, "overviewWarmMark", ACCENT))
+        row.setSpacing(ACTION_GAP)
+        row.addWidget(_mark("Display", ACTION_MARK, "overviewWarmMark", TIMER_ORANGE),
+                      alignment=Qt.AlignmentFlag.AlignVCenter)
         details = QVBoxLayout()
         details.setSpacing(2)
         details.addWidget(_label("屏幕色温", "reminderLabel"))
-        self._temperature = _label("—")
+        self._temperature = _label("—", "homeNumber")
+        self._temperature.setMinimumHeight(44)
         details.addWidget(self._temperature)
         row.addLayout(details)
         rule = QFrame()
@@ -212,7 +215,7 @@ class OverviewPage(QWidget):
         row.addWidget(self.color)
         frame = card(row)
         frame.setProperty("role", "overviewGlass")
-        frame.layout().setContentsMargins(21, 15, 21, 15)
+        frame.layout().setContentsMargins(ACTION_INSET - 1, 11, ACTION_INSET - 1, 11)
         return frame
 
     def _pause_action(self) -> QPushButton:
@@ -223,13 +226,13 @@ class OverviewPage(QWidget):
         self.pause.toggled.connect(self._set_pause_label)
         self._hero_pause.clicked.connect(self.pause.click)
         overlay = QHBoxLayout(self.pause)
-        overlay.setContentsMargins(18, 0, 18, 0)
+        overlay.setContentsMargins(ACTION_INSET, 0, ACTION_INSET, 0)
         self._pause_mark = QLabel()
-        self._pause_mark.setFixedSize(38, 38)
+        self._pause_mark.setFixedSize(ACTION_MARK, ACTION_MARK)
         self._pause_mark.setProperty("role", "pauseMark")
         self._pause_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._pause_mark.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        overlay.addWidget(self._pause_mark)
+        overlay.addWidget(self._pause_mark, alignment=Qt.AlignmentFlag.AlignVCenter)
         overlay.addStretch()
         arrow = QLabel()
         arrow.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)

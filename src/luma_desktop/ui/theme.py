@@ -4,28 +4,31 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
-PRIMARY = "#F4A249"
-ACCENT = "#A94307"
-PRIMARY_DARK = "#E69334"
-SURFACE = "#FCF0E3"
-SELECTED = "#FBE3CB"
-PAGE = "#FBF8F4"
-SIDEBAR = "#F8F2EB"
-UTILITY = "#F8F2EB"
+PRIMARY = "#FA9B27"
+ACCENT = "#A74208"
+PRIMARY_DARK = "#ED8D16"
+SURFACE = "#FCEEDF"
+SELECTED = "#FCE4C9"
+PAGE = "#FBF6F0"
+SIDEBAR = "#FAF0E6"
+UTILITY = "#F8EEE4"
 CARD = "#FFFDFA"
-TEXT = "#2B241E"
-MUTED = "#655951"
+TEXT = "#382316"
+MUTED = "#6F5745"
 BORDER = "#ECE1D8"
 FIELD_BORDER = "#D9C9BD"
-WATER = "#3070C3"
-WATER_FILL = "#4AA2F5"
-TIMER_ORANGE = "#F99123"
+WATER = "#216BB6"
+WATER_FILL = "#409EF6"
+TIMER_ORANGE = "#FC8D15"
+UI_FONT = '"Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif'
+NUMBER_FONT = '"Segoe UI Variable", "Segoe UI", "Noto Sans SC", "Microsoft YaHei UI", sans-serif'
+ACTION_INSET, ACTION_MARK, ACTION_GAP = 22, 50, 16
 ASSETS = (Path(__file__).parent / "assets").as_posix()
 
 STYLESHEET = f"""
 QWidget {{
     color: {TEXT};
-    font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    font-family: {UI_FONT};
     font-size: 13px;
     background: transparent;
 }}
@@ -47,10 +50,11 @@ QMenu::separator {{
 }}
 
 QLabel[role="heading"] {{ font-size: 29px; font-weight: 700; }}
-QLabel[role="greeting"] {{ font-size: 33px; font-weight: 700; }}
+QLabel[role="greeting"] {{ font-size: 34px; font-weight: 800; }}
 QLabel[role="brandName"] {{ font-size: 23px; font-weight: 700; }}
-QLabel[role="countdown"] {{ font-size: 42px; font-weight: 700; }}
-QLabel[role="pauseMark"] {{ background: {SURFACE}; border-radius: 10px; }}
+QLabel[role="countdown"], QLabel[role="homeNumber"] {{ font-family: {NUMBER_FONT}; }}
+QLabel[role="countdown"] {{ font-size: 48px; font-weight: 700; }}
+QLabel[role="pauseMark"] {{ background: {SURFACE}; border-radius: 11px; }}
 QLabel[role="caption"] {{ color: {MUTED}; font-size: 12px; }}
 QLabel[role="subtitle"] {{ color: {MUTED}; font-size: 15px; }}
 QLabel[role="value"] {{ font-size: 15px; }}
@@ -72,19 +76,19 @@ QFrame[role="rule"] {{ background: {BORDER}; }}
 QFrame[role="overviewRest"] {{
     background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(255,255,255,240),
                                 stop:0.48 rgba(255,248,239,224), stop:1 rgba(252,227,195,217));
-    border: 1px solid rgba(255,255,255,242);
+    border: 1px solid transparent;
     border-radius: 23px;
 }}
 QFrame[role="overviewWater"] {{
     background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(246,251,255,244),
                                 stop:1 rgba(222,237,253,221));
-    border: 1px solid rgba(255,255,255,245);
+    border: 1px solid transparent;
     border-radius: 21px;
 }}
 QFrame[role="overviewGlass"], QPushButton[role="overviewPause"] {{
     background: qlineargradient(x1:0, y1:0, x2:0.72, y2:1, stop:0 rgba(255,255,255,242),
                                 stop:1 rgba(252,245,238,210));
-    border: 1px solid rgba(255,255,255,248);
+    border: 1px solid transparent;
     border-radius: 21px;
 }}
 QFrame[role="overviewWaterMark"] {{ background: #E0EEFD; border-radius: 11px; }}
@@ -149,7 +153,7 @@ QPushButton[role="ringPause"] {{ background: #FFF6EA; border: 1px solid #EFDCC6;
                                 border-radius: 13px; padding: 0; }}
 QPushButton[role="ringPause"]:hover {{ background: {CARD}; border-color: {PRIMARY}; }}
 QPushButton[role="ringPause"]:focus {{ border-color: {ACCENT}; }}
-QPushButton[role="overviewPause"] {{ text-align: left; padding-left: 69px;
+QPushButton[role="overviewPause"] {{ text-align: left; padding-left: {ACTION_INSET + ACTION_MARK + ACTION_GAP - 1}px;
                                     font-size: 17px; font-weight: 700; }}
 QPushButton[role="overviewPause"]:checked {{ background: {SURFACE}; }}
 QPushButton[role="overviewPause"]:checked QLabel[role="pauseMark"] {{ background: {SELECTED}; }}
