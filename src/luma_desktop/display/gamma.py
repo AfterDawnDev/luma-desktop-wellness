@@ -32,6 +32,7 @@ class DisplayStatus:
     applied: int = 0
     recovery_pending: bool = False
     blocked: bool = False
+    verified_kelvins: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,7 @@ class GammaService:
         self.backend = backend
         self.journal = journal
         self._records: dict[str, _Recovery] = {}
+        self._verified_kelvins: dict[str, int] = {}
         self._journal_error = ""
         try:
             data = json.loads(journal.read_text(encoding="utf-8"))
@@ -132,47 +134,61 @@ class GammaService:
             return DisplayStatus(self._journal_error or "上次的显示设置待恢复，请先点击恢复。",
                                  recovery_pending=True, blocked=True)
         safe, notes = self._safe_monitors()
-        applied = 0
+        verified = []
         interrupted = False
         for monitor in safe:
             try:
-                self._apply_one(monitor, kelvin)
-                applied += 1
+                effective = self._apply_one(monitor, kelvin)
+                verified.append(effective)
+                if effective != kelvin:
+                    notes.append(f"{monitor.label}：驱动未应用 {kelvin} K，继续使用 {effective} K。")
             except (OSError, ValueError) as error:
                 interrupted |= monitor.identity in self._records
                 notes.append(f"{monitor.label}：{error}")
         absent = self._records.keys() - {monitor.identity for monitor in safe}
         if absent:
             notes.append("部分已设置的显示器已断开，或进入了 HDR／高级色彩。")
+        applied = len(verified)
         prefix = f"{applied} 台显示器已核对，目标色温 {kelvin} K。" if applied else "色温未应用。"
         return DisplayStatus(
             "\n".join((prefix, *notes)), applied,
             blocked=bool(absent or interrupted or not applied),
+            verified_kelvins=tuple(verified),
         )
 
-    def _apply_one(self, monitor: Monitor, kelvin: int) -> None:
+    def _apply_one(self, monitor: Monitor, kelvin: int) -> int:
         current = _as_ramp(self.backend.read(monitor))
         record = self._records.get(monitor.identity)
+        previous_kelvin = self._verified_kelvins.get(monitor.identity)
         if record is not None and not _matches(current, record.target):
             raise OSError("颜色已被系统或其他程序更改，暂停写入")
         original = record.original if record else current
         desired = warmer(original, kelvin)
         if _matches(current, desired):
-            return
+            self._verified_kelvins[monitor.identity] = kelvin
+            return kelvin
         if record is None and any(
             abs(current[index] - current[channel * 256 + index]) > 2048
             for channel in (1, 2) for index in (128, 192, 255)
         ):
             raise OSError("检测到可能已有校色或夜间模式，未覆盖")
         self._save(monitor.identity, _Recovery(original, current, desired))
+        write_error = None
         try:
             self.backend.write(monitor, desired)
-            observed = _as_ramp(self.backend.read(monitor))
-            if not _matches(observed, desired):
-                raise OSError("驱动未应用所请求的色温")
-        except (OSError, ValueError):
+        except (OSError, ValueError) as error:
+            write_error = error
+        observed = _as_ramp(self.backend.read(monitor))
+        if _matches(observed, desired):
+            self._verified_kelvins[monitor.identity] = kelvin
+            return kelvin
+        if _matches(observed, current):
+            self._save(monitor.identity, record)
+            if previous_kelvin is not None:
+                return previous_kelvin
+        else:
             self._restore_one(monitor)
-            raise
+        raise OSError("驱动未应用所请求的色温") from write_error
 
     def _restore_one(self, monitor: Monitor) -> None:
         record = self._records[monitor.identity]
@@ -184,10 +200,12 @@ class GammaService:
             if not _matches(_as_ramp(self.backend.read(monitor)), record.original):
                 raise OSError("驱动未确认恢复原始曲线")
         self._save(monitor.identity, None)
+        self._verified_kelvins.pop(monitor.identity, None)
 
     def restore(self, *, explicit: bool = False) -> DisplayStatus:
         if self._journal_error:
             return DisplayStatus(self._journal_error, recovery_pending=True, blocked=True)
+        self._verified_kelvins.clear()
         if not self._records:
             return DisplayStatus("色温已关闭。")
         if self.needs_recovery and not explicit:

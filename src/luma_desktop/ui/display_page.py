@@ -5,7 +5,7 @@ from dataclasses import replace
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import QLabel, QHBoxLayout, QPushButton, QSlider, QVBoxLayout, QWidget
 
-from luma_desktop.display.schedule import GUANGDONG_SCHEDULE
+from luma_desktop.display.schedule import GUANGDONG_SCHEDULE, LOWEST_KELVIN, NEUTRAL_KELVIN
 from luma_desktop.storage.preferences import DisplayPreferences
 from luma_desktop.ui.color_curve import ColorCurve
 from luma_desktop.ui.controls import ToggleSwitch
@@ -44,7 +44,7 @@ class DisplayPage(QWidget):
         self._kelvin = QSlider(Qt.Orientation.Horizontal)
         self._kelvin.setAccessibleName("手动色温")
         self._kelvin.setMinimumHeight(24)
-        self._kelvin.setRange(2500, 6500)
+        self._kelvin.setRange(LOWEST_KELVIN, NEUTRAL_KELVIN)
         self._kelvin.setSingleStep(50)
         self._kelvin.setPageStep(250)
         self._kelvin.setTracking(False)
@@ -93,6 +93,8 @@ class DisplayPage(QWidget):
         if summary.startswith("色温目标 "):
             kelvin = summary.removeprefix("色温目标 ").partition("（")[0]
             summary = f"当前色温  {kelvin}"
+            if kelvin == f"{NEUTRAL_KELVIN} K":
+                summary += " · 原色"
         self._current.setText(summary)
 
     def _show_kelvin(self, kelvin: int) -> None:
@@ -136,7 +138,7 @@ class DisplayPage(QWidget):
             self._manual.setChecked(not preferences.work_time and not self._legacy_solar)
             self._kelvin.setValue(preferences.manual_kelvin)
         schedule = tuple(
-            (start, end, min(preferences.max_kelvin, max(preferences.min_kelvin, kelvin)))
+            (start, end, preferences.effective_kelvin(kelvin))
             for start, end, kelvin in preferences.schedule
         )
         self._curve.set_schedule(schedule)
@@ -149,8 +151,8 @@ class DisplayPage(QWidget):
         return replace(
             self._preferences,
             manual_kelvin=self._kelvin.value(),
-            min_kelvin=2500,
-            max_kelvin=6500,
+            min_kelvin=LOWEST_KELVIN,
+            max_kelvin=NEUTRAL_KELVIN,
             automatic=False,
             work_time=not self._manual.isChecked(),
             schedule=self._curve.schedule,

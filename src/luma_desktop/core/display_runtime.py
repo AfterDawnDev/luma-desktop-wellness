@@ -9,7 +9,7 @@ from time import monotonic
 from PySide6.QtCore import QTimer
 
 from luma_desktop.display.gamma import DisplayStatus, GammaBackend, GammaService
-from luma_desktop.display.schedule import scheduled_kelvin
+from luma_desktop.display.schedule import NEUTRAL_KELVIN, scheduled_kelvin
 from luma_desktop.display.sun import solar_kelvin
 from luma_desktop.platform.windows_display import WindowsGammaBackend
 from luma_desktop.ui.dimmer import SoftwareDimmer
@@ -43,7 +43,7 @@ class DisplayRuntime:
         self._restore_requested = False
         self._restore_explicit = False
         self._instant = False
-        self._kelvin = 6500
+        self._kelvin = NEUTRAL_KELVIN
         self._next_tick = 0.0
         self._no_sun = False
         self._failure_detail = ""
@@ -129,13 +129,13 @@ class DisplayRuntime:
         self._no_sun = False
         if preferred.work_time:
             target = scheduled_kelvin(self.calendar(), preferred.schedule)
-            target = max(preferred.min_kelvin, min(preferred.max_kelvin, target))
         elif preferred.automatic:
             solar = solar_kelvin(self.calendar(), preferred.latitude, preferred.longitude)
             if solar is not None:
-                target = max(preferred.min_kelvin, min(preferred.max_kelvin, solar))
+                target = solar
             else:
                 self._no_sun = True
+        target = preferred.effective_kelvin(target)
         difference = target - self._kelvin
         if self._instant and not preferred.work_time:
             self._kelvin = target
@@ -159,7 +159,9 @@ class DisplayRuntime:
             self._future = None
         detail = status.message if status.blocked or status.recovery_pending else ""
         if self._job == "apply" and status.applied and not status.blocked:
-            summary = f"色温目标 {self._kelvin} K（{status.applied} 台）"
+            low, high = min(status.verified_kelvins), max(status.verified_kelvins)
+            reading = str(low) if low == high else f"{low}–{high}"
+            summary = f"色温目标 {reading} K（{status.applied} 台）"
             detail = status.message.partition("\n")[2]
             if self._no_sun:
                 detail = "\n".join(filter(None, (detail, "当地今天无法计算日出日落，已使用手动色温。")))
@@ -175,7 +177,7 @@ class DisplayRuntime:
             detail = "\n".join(filter(None, (self._failure_detail, detail)))
             self._failure_detail = ""
         if self._job == "restore" and not status.blocked:
-            self._kelvin = 6500
+            self._kelvin = NEUTRAL_KELVIN
         self._publish(detail, summary, status.recovery_pending)
 
     def _publish(self, detail: str, summary: str, recovery_pending: bool) -> None:

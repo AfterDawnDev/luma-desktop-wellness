@@ -6,6 +6,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QFrame, QWidget
 
+from luma_desktop.display.schedule import LOWEST_KELVIN, NEUTRAL_KELVIN
 from luma_desktop.storage.preferences import DisplayPreferences
 from luma_desktop.ui.color_curve import smooth_path
 from luma_desktop.ui.theme import CARD, TIMER_ORANGE, WATER_FILL
@@ -86,12 +87,12 @@ class TemperaturePreview(QWidget):
 
     def set_preferences(self, preferences: DisplayPreferences) -> None:
         if preferences.work_time:
-            temperatures = tuple(min(preferences.max_kelvin, max(preferences.min_kelvin, kelvin))
-                                 for _, _, kelvin in preferences.schedule)
+            temperatures = tuple(preferences.effective_kelvin(kelvin) for _, _, kelvin in preferences.schedule)
         elif preferences.automatic:
             temperatures = ()
         else:
-            temperatures = (preferences.manual_kelvin, preferences.manual_kelvin)
+            target = preferences.effective_kelvin(preferences.manual_kelvin)
+            temperatures = (target, target)
         if temperatures != self._temperatures:
             self._temperatures = temperatures
             self.setAccessibleName("色温预览，" + "，".join(f"{kelvin} K" for kelvin in temperatures)
@@ -106,7 +107,7 @@ class TemperaturePreview(QWidget):
         area = QRectF(self.rect()).adjusted(8, 9, -8, -16)
         points = [
             QPointF(area.left() + index * area.width() / (len(self._temperatures) - 1),
-                    area.bottom() - (kelvin - 2500) * area.height() / 4000)
+                    area.bottom() - (kelvin - LOWEST_KELVIN) * area.height() / (NEUTRAL_KELVIN - LOWEST_KELVIN))
             for index, kelvin in enumerate(self._temperatures)
         ]
         path = smooth_path(points)

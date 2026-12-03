@@ -31,6 +31,7 @@ class FakeBackend:
     def __init__(self) -> None:
         self.ramp = BASE_RAMP
         self.writes = 0
+        self.reject = False
 
     def monitors(self) -> list:
         return [Monitor("display-1", "source-1", "Test Display")]
@@ -39,6 +40,8 @@ class FakeBackend:
         return self.ramp
 
     def write(self, monitor: Monitor, ramp) -> None:
+        if self.reject:
+            raise OSError("simulated driver rejection")
         self.ramp = tuple(ramp)
         self.writes += 1
 
@@ -56,7 +59,7 @@ def settle(runtime: DisplayRuntime) -> None:
 class DisplayPageTests(TestCase):
     def setUp(self):
         qt_app()
-        self.preferences = DisplayPreferences(4500, 2500, 6500, False, None, None, 0)
+        self.preferences = DisplayPreferences()
         self.page = DisplayPage(self.preferences)
         self.addCleanup(self.page.deleteLater)
 
@@ -69,20 +72,20 @@ class DisplayPageTests(TestCase):
         seen = []
         self.page.changed.connect(lambda: seen.append(True))
         self.page._kelvin.setValue(3400)
-        self.assertEqual(self.page._kelvin.value(), 3400)
-        self.assertEqual(self.page.values().manual_kelvin, 3400)
-        self.assertEqual(self.page._kelvin_value.text(), "3400 K")
+        self.assertEqual(self.page._kelvin.value(), 3500)
+        self.assertEqual(self.page.values().manual_kelvin, 3500)
+        self.assertEqual(self.page._kelvin_value.text(), "3500 K")
         self.assertEqual(seen, [True])
 
     def test_legacy_limits_become_visible_targets_without_limiting_new_edits(self):
-        self.page.load(replace(self.preferences, work_time=True, min_kelvin=3750, max_kelvin=6000))
-        self.assertEqual(self.page.values().schedule[-1][2], 3750)
+        self.page.load(replace(self.preferences, work_time=True, min_kelvin=4100, max_kelvin=6000))
+        self.assertEqual(self.page.values().schedule[-1][2], 4100)
         self.assertEqual(self.page.values().schedule[1][2], 6000)
         QTest.keyClick(self.page._curve, Qt.Key.Key_Right)
         QTest.keyClick(self.page._curve, Qt.Key.Key_Down)
         saved = self.page.values()
         self.assertEqual(saved.schedule[1][2], 6050)
-        self.assertEqual((saved.min_kelvin, saved.max_kelvin), (2500, 6500))
+        self.assertEqual((saved.min_kelvin, saved.max_kelvin), (3500, 6500))
 
     def test_legacy_solar_preferences_are_kept_until_the_user_switches(self):
         automatic = DisplayPreferences(4500, 2500, 6500, True, 31.2, 121.5, 0)
@@ -96,8 +99,8 @@ class DisplayPageTests(TestCase):
         self.assertFalse(self.page._kelvin.parentWidget().isHidden())
         self.page._manual.click()
         self.assertEqual(self.page._mode.text(), "随系统时间")
-        self.assertEqual(seen, [replace(automatic, automatic=False),
-                                replace(automatic, automatic=False, work_time=True)])
+        self.assertEqual(seen, [replace(automatic, automatic=False, min_kelvin=3500),
+                                replace(automatic, automatic=False, min_kelvin=3500, work_time=True)])
         self.page.load(automatic)
         self.assertFalse(self.page._manual.isChecked())
         self.assertEqual(self.page.values(), automatic)
@@ -202,7 +205,7 @@ class DisplayRuntimeTests(TestCase):
         self.runtime.configure(replace(self.saved, manual_kelvin=3400))
         settle(self.runtime)
         self.assertTrue(self.page.enabled.isChecked())
-        self.assertEqual(self.backend.ramp, warmer(BASE_RAMP, 3400))
+        self.assertEqual(self.backend.ramp, warmer(BASE_RAMP, 3500))
         self.assertTrue(self.page._warning.isHidden())
         writes = self.backend.writes
         self.runtime.configure(replace(self.runtime.preferences, dim_percent=25))
@@ -217,6 +220,21 @@ class DisplayRuntimeTests(TestCase):
         settle(self.runtime)
         self.assertTrue(self.page._restore.isHidden())
         self.assertEqual(self.backend.ramp, BASE_RAMP)
+
+    def test_driver_rejection_reports_the_verified_temperature_without_turning_off(self):
+        self.start_runtime()
+        self.page.enabled.setChecked(True)
+        settle(self.runtime)
+        self.runtime.configure(replace(self.saved, manual_kelvin=4000))
+        settle(self.runtime)
+        self.backend.reject = True
+        self.runtime.configure(replace(self.saved, manual_kelvin=4500))
+        settle(self.runtime)
+        self.assertTrue(self.page.enabled.isChecked())
+        self.assertIn("继续使用 4000 K", self.page._warning.text())
+        self.assertIn("4000 K", self.summaries[-1])
+        self.assertEqual(self.backend.ramp, warmer(BASE_RAMP, 4000))
+        self.backend.reject = False
 
     def test_work_time_and_clock_change_move_in_small_steps(self):
         self.start_runtime()

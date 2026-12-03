@@ -7,11 +7,11 @@ from luma_desktop.display.schedule import GUANGDONG_SCHEDULE, scheduled_kelvin
 class ColorScheduleTests(TestCase):
     def test_guangdong_schedule_transitions_and_holds_across_midnight(self):
         for hour, minute, expected in (
-            (0, 0, 3500), (6, 29, 3500), (6, 30, 3500), (7, 15, 4350),
+            (0, 0, 4000), (6, 29, 4000), (6, 30, 4000), (7, 15, 4600),
             (8, 0, 5200), (10, 30, 5200), (11, 0, 5850), (12, 0, 6500),
             (14, 0, 6150), (14, 30, 5800), (17, 30, 5150),
-            (18, 0, 4500), (19, 0, 4500), (19, 30, 4000),
-            (20, 0, 3500), (23, 59, 3500),
+            (18, 0, 4500), (19, 0, 4500), (19, 30, 4250),
+            (20, 0, 4000), (23, 59, 4000),
         ):
             with self.subTest(hour=hour, minute=minute):
                 local = datetime(2026, 12, 2, hour, minute)
@@ -21,4 +21,4 @@ class ColorScheduleTests(TestCase):
         utc = datetime(2026, 12, 2, 4, 0, tzinfo=timezone.utc)
         china = utc.astimezone(timezone(timedelta(hours=8)))
         self.assertEqual(scheduled_kelvin(china, GUANGDONG_SCHEDULE), 6500)
-        self.assertEqual(scheduled_kelvin(utc, GUANGDONG_SCHEDULE), 3500)
+        self.assertEqual(scheduled_kelvin(utc, GUANGDONG_SCHEDULE), 4000)

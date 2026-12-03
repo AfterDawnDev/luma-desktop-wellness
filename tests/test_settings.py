@@ -75,6 +75,15 @@ class SettingsTests(TestCase):
                 preferences = self.store.load().display
                 self.assertEqual((preferences.automatic, preferences.work_time), mode)
 
+    def test_legacy_manual_temperature_loads_without_rewriting_the_saved_value(self):
+        self.store.initialize()
+        original = {"schema_version": 1, "display": {"work_time": False, "manual_kelvin": 3000}}
+        self.path.write_text(json.dumps(original), encoding="utf-8")
+        display = self.store.load().display
+        self.assertEqual(display.manual_kelvin, 3000)
+        self.assertEqual(display.effective_kelvin(display.manual_kelvin), 3500)
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), original)
+
     def test_migrates_four_color_temperatures_and_adds_afternoon(self):
         self.store.initialize()
         previous = {

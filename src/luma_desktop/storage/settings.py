@@ -5,7 +5,7 @@ import json
 from math import isfinite
 from pathlib import Path
 
-from luma_desktop.display.schedule import upgrade_schedule
+from luma_desktop.display.schedule import LOWEST_KELVIN, upgrade_schedule
 
 from .atomic import write_json
 from .preferences import DisplayPreferences, ReminderPreferences
@@ -93,6 +93,10 @@ class SettingsStore:
             if key == "display" and "automatic" not in known:
                 # Older profiles record their chosen mode in the automatic flag.
                 known.setdefault("work_time", Settings.display.work_time)
+            if key == "display":
+                manual = known.get("manual_kelvin")
+                if type(manual) is int and manual < LOWEST_KELVIN:
+                    known.setdefault("min_kelvin", 2500)
             if key == "display" and "schedule" in known:
                 schedule = known["schedule"]
                 if not isinstance(schedule, list) or not all(isinstance(stage, list) for stage in schedule):

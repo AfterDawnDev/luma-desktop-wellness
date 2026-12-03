@@ -4,11 +4,11 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
-from luma_desktop.display.schedule import GUANGDONG_SCHEDULE, STAGE_NAMES, Schedule
+from luma_desktop.display.schedule import GUANGDONG_SCHEDULE, LOWEST_KELVIN, NEUTRAL_KELVIN, STAGE_NAMES, Schedule
 from luma_desktop.ui.theme import MUTED, TEXT
 
 
-_WARM, _COOL, _STEP = 2500, 6500, 50
+_WARM, _COOL, _STEP = LOWEST_KELVIN, NEUTRAL_KELVIN, 50
 _STAGE_COLORS = ("#479DDC", "#66B8E8", "#F0BE32", "#F2A43A", "#F18B4D")
 _TRACK_INSET = 17
 

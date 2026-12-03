@@ -3,7 +3,9 @@
 from dataclasses import dataclass
 from datetime import time, timedelta
 
-from luma_desktop.display.schedule import GUANGDONG_SCHEDULE, Schedule, validate_schedule
+from luma_desktop.display.schedule import (
+    GUANGDONG_SCHEDULE, LOWEST_KELVIN, NEUTRAL_KELVIN, Schedule, validate_schedule,
+)
 from luma_desktop.reminders.policy import BreakPolicy, HydrationPolicy, WorkHours
 
 
@@ -60,8 +62,8 @@ def _parse_time(value: object) -> time:
 @dataclass(frozen=True)
 class DisplayPreferences:
     manual_kelvin: int = 4500
-    min_kelvin: int = 2500
-    max_kelvin: int = 6500
+    min_kelvin: int = LOWEST_KELVIN
+    max_kelvin: int = NEUTRAL_KELVIN
     automatic: bool = False
     latitude: float | None = None
     longitude: float | None = None
@@ -69,10 +71,14 @@ class DisplayPreferences:
     work_time: bool = False
     schedule: Schedule = GUANGDONG_SCHEDULE
 
+    def effective_kelvin(self, kelvin: int) -> int:
+        return max(LOWEST_KELVIN, min(self.max_kelvin, max(self.min_kelvin, kelvin)))
+
     def validate(self) -> None:
+        # Older settings may be warmer than the current controls allow.
         values = (self.min_kelvin, self.manual_kelvin, self.max_kelvin)
         if any(type(value) is not int for value in values) or not (
-            2500 <= self.min_kelvin <= self.manual_kelvin <= self.max_kelvin <= 6500
+            2500 <= self.min_kelvin <= self.manual_kelvin <= self.max_kelvin <= NEUTRAL_KELVIN
         ):
             raise ValueError("色温范围为 2500–6500 K，手动值须在自定义范围内。")
         if type(self.dim_percent) is not int or not 0 <= self.dim_percent <= 60:

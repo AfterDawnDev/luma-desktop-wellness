@@ -102,6 +102,31 @@ class GammaServiceTests(TestCase):
         self.assertEqual(self.backend.read(FIRST), BASELINE)
         self.assertFalse(self.journal.exists())
 
+    def test_rejected_middle_temperature_holds_the_previous_ramp_and_next_target_still_works(self):
+        self.service.apply(3500)
+        self.backend.ignore = True
+        result = self.service.apply(4500)
+        self.assertFalse(result.blocked)
+        self.assertEqual(result.verified_kelvins, (3500, 3500))
+        self.assertIn("继续使用 3500 K", result.message)
+        self.assertEqual(self.backend.read(FIRST), warmer(BASELINE, 3500))
+        self.assertTrue(self.journal.exists())
+
+        self.backend.ignore = False
+        self.assertEqual(self.service.apply(5000).verified_kelvins, (5000, 5000))
+        self.assertEqual(self.backend.read(FIRST), warmer(BASELINE, 5000))
+        self.assertFalse(self.service.restore().recovery_pending)
+        self.assertEqual(self.backend.read(FIRST), BASELINE)
+
+    def test_warming_ramps_are_monotonic_across_the_user_range(self):
+        prior = warmer(SECOND_RAMP, 3500)
+        for kelvin in range(3550, 6501, 50):
+            current = warmer(SECOND_RAMP, kelvin)
+            self.assertTrue(all(a <= b for a, b in zip(prior, current, strict=True)), kelvin)
+            self.assertEqual(current[:256], SECOND_RAMP[:256])
+            prior = current
+        self.assertEqual(prior, SECOND_RAMP)
+
     def test_external_change_is_preserved_when_apply_or_restore_retried(self):
         self.service.apply(4500)
         external = warmer(BASELINE, 2500)

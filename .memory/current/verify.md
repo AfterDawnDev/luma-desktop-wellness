@@ -27,3 +27,5 @@
 - 新的透光卡片和阴影在标准窗口、780×560 和 150% 缩放下离屏验收，常规、暂停与休息状态均可一屏显示。代码中分离了色温图填色与透明渐隐，避免浅色底出现白边。75 项离屏回归通过。
 - 彩色主题与字体最终版在 900×640、780×560 与 150% 缩放离屏核对。色温与暂停图标中心和标题起始实测对齐，最小窗口无需滚动，色温数字完整。Windows 字体库可解析 Noto Sans SC、Segoe UI Variable 与微软雅黑 UI。休息和喝水表单仍各有四个等宽等高输入框。75 项离屏回归通过，命名管道测试跳过。截图在 `.venv/luma-ui-review/polished-home*.png`。
 - 产品字标版在标准和最小窗口离屏核对，标题为 Luma，侧栏无副标题。75 项离屏通过。真实桌面开启启动收起，使用正常的二次启动唤回并核对新版首页与倒计时区域。
+- 调研依据为 [LightBulb 默认与上下限](https://github.com/Tyrrrz/LightBulb/blob/prime/LightBulb/Services/SettingsService.cs)、[Redshift 默认值](https://github.com/sharpbracket/redshift/blob/master/src/options.c) 和 [Microsoft Gamma API](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-setdevicegammaramp)。当前蓝通道相对增益 3000 K 为 46.5%、3500 K 为 58%、4000 K 为 67%、6000 K 为 95%，6500 K 曲线等于原曲线。以假设备拒写较强降蓝曲线，复现从 4000 K 调 3000 K 时恢复原色。未主动改写用户显示器，也未确认该显示器真实阈值。
+- 本轮在真实 Windows 独占显示控制后完成驱动读回。该 SDR 显示器接受 3250 K，3000 K 被拒写并保留在 3250 K。3500–6500 K 测试点从冷到暖、从暖到冷的 768 个 Gamma 值均单向变化，4500 至 5000 K 蓝通道最亮端从原值的约 76% 上升到 83%。退出测试后读回与原曲线完全相同，恢复记录已清除。79 项离屏通过，单实例子进程用例因沙箱限制跳过。标准和最小窗口确认可调上下限和夜间预设，真实新版启动后停在显示页，原手动偏好和关闭状态保留。

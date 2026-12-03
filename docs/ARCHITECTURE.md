@@ -26,7 +26,7 @@ Insights 从同一张 `reminder_events` 表按 `local_day` 聚合出完成与已
 
 显示页在完成拖动、键盘微调或切换模式时自动保存。作息曲线和手动数值在拖动时即时更新，松手后保存。色温关闭时编辑只保存偏好，打开开关后才应用。保存失败时显示原因并恢复到上次保存的值。
 
-HDR、高级色彩、身份无法核验和镜像显示路径都可能导致 Luma 停用色温。显示温度是调节目标，实际白点受显示器本身影响。Windows 允许系统或其他应用覆盖 Gamma，有些驱动也可能拒绝请求，甚至在没有改变画面时报告成功。[Microsoft Gamma API 说明](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-setdevicegammaramp)
+HDR、高级色彩、身份无法核验和镜像显示路径都可能导致 Luma 停用色温。显示页标的是经驱动读回确认的档位，实际白点受显示器原色影响。Windows 驱动拒绝新值后，若读回仍匹配先前确认的曲线，Luma 延用并显示先前档位。Windows 或其他应用也可能覆盖曲线，读回与 Luma 的记录冲突时继续执行原有的恢复保护。[Microsoft Gamma API 说明](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-setdevicegammaramp)
 
 退出或关闭色温时，Luma 尝试恢复仍归它控制的曲线。有恢复记录待处理时，显示页会出现「恢复屏幕原色」。如果显示器已拔掉、切换到 HDR，或当前曲线与记录不符，应用会保留记录并说明原因。软件调暗在「设置」里独立启用，使用可穿透输入的画面遮罩，对显示器背光无改动。
 

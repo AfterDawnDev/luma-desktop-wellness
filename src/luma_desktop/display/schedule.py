@@ -5,12 +5,14 @@ from datetime import datetime
 
 Schedule = tuple[tuple[int, int, int], ...]
 STAGE_NAMES = ("早晨", "中午", "下午", "傍晚", "夜间")
+LOWEST_KELVIN = 3500
+NEUTRAL_KELVIN = 6500
 GUANGDONG_SCHEDULE: Schedule = (
     (6 * 60 + 30, 8 * 60, 5200),
-    (10 * 60 + 30, 11 * 60 + 30, 6500),
+    (10 * 60 + 30, 11 * 60 + 30, NEUTRAL_KELVIN),
     (13 * 60 + 30, 14 * 60 + 30, 5800),
     (17 * 60, 18 * 60, 4500),
-    (19 * 60, 20 * 60, 3500),
+    (19 * 60, 20 * 60, 4000),
 )
 
 
