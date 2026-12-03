@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from luma_desktop.core.display_runtime import DisplayRuntime
 from luma_desktop.display.gamma import GammaService, Monitor, warmer
-from luma_desktop.display.schedule import GUANGDONG_SCHEDULE
+from luma_desktop.display.schedule import GUANGDONG_SCHEDULE, scheduled_kelvin
 from luma_desktop.storage.paths import AppPaths
 from luma_desktop.storage.preferences import DisplayPreferences
 from luma_desktop.ui.controls import ToggleSwitch
@@ -253,3 +253,21 @@ class DisplayRuntimeTests(TestCase):
             self.runtime._advance()
             settle(self.runtime)
         self.assertEqual(self.runtime._kelvin, 6400)
+
+    def test_work_time_checks_again_at_the_next_wall_clock_minute(self):
+        self.start_runtime()
+        clock = datetime(2026, 12, 3, 13, 59, 42)
+        self.runtime.calendar = lambda: clock
+        self.runtime.configure(replace(self.saved, work_time=True))
+        self.runtime._kelvin = scheduled_kelvin(clock, GUANGDONG_SCHEDULE)
+        with patch("luma_desktop.core.display_runtime.monotonic", return_value=100):
+            self.page.enabled.setChecked(True)
+            settle(self.runtime)
+        self.assertEqual(self.runtime._next_tick, 118)
+
+        clock = datetime(2026, 12, 3, 14)
+        with patch("luma_desktop.core.display_runtime.monotonic", return_value=118):
+            self.runtime._advance()
+            settle(self.runtime)
+        self.assertEqual(self.runtime._kelvin, scheduled_kelvin(clock, GUANGDONG_SCHEDULE))
+        self.assertEqual(self.runtime._next_tick, 178)

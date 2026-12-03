@@ -3,7 +3,7 @@
 from collections.abc import Callable
 
 from PySide6.QtCore import QEvent, QSignalBlocker, QSize, Qt, Signal
-from PySide6.QtGui import QCloseEvent, QIcon
+from PySide6.QtGui import QCloseEvent, QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QScrollArea,
     QSlider, QStackedWidget, QVBoxLayout, QWidget,
@@ -37,6 +37,18 @@ class MainWindow(QWidget):
         self.setObjectName("mainWindow")
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(icon)
+        integrated_caption = QGuiApplication.platformName() == "windows"
+        if integrated_caption:
+            window_type = Qt.WindowType
+            controls = (
+                window_type.CustomizeWindowHint | window_type.WindowMinimizeButtonHint
+                | window_type.WindowMaximizeButtonHint | window_type.WindowCloseButtonHint
+            )
+            self.setWindowFlags(
+                self.windowFlags() | controls
+                | window_type.ExpandedClientAreaHint | window_type.NoTitleBarBackgroundHint
+            )
+            self.setAttribute(Qt.WidgetAttribute.WA_ContentsMarginsRespectsSafeArea, False)
         self.setMinimumSize(780, 560)
         self.resize(900, 640)
 
@@ -140,6 +152,18 @@ class MainWindow(QWidget):
 
         self.sections.setCurrentRow(0)
         self.setFocus()
+        if integrated_caption:
+            self.winId()
+            handle = self.windowHandle()
+            # QWidget adds the title hint back when caption buttons are enabled.
+            handle.setFlag(Qt.WindowType.WindowTitleHint, False)
+
+            def reserve_caption_space(margins) -> None:
+                navigation.setContentsMargins(13, margins.top() + 9, 13, 20)
+                content.setContentsMargins(26, margins.top() + 2, 24, 6)
+
+            handle.safeAreaMarginsChanged.connect(reserve_caption_space)
+            reserve_caption_space(handle.safeAreaMargins())
 
     def add_section(
         self, name: str, page: QWidget, description: str = "", *, index: int | None = None,

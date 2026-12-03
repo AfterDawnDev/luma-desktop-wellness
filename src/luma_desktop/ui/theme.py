@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 PRIMARY = "#FA9B27"
@@ -240,4 +241,6 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
 
 
 def apply_theme(app: QApplication) -> None:
+    if app.platformName() == "windows":
+        app.styleHints().setColorScheme(Qt.ColorScheme.Light)
     app.setStyleSheet(STYLESHEET)

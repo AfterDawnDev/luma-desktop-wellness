@@ -126,9 +126,12 @@ class DisplayRuntime:
             return
         preferred = self.preferences
         target = preferred.manual_kelvin
+        settled_interval = 5.0
         self._no_sun = False
         if preferred.work_time:
-            target = scheduled_kelvin(self.calendar(), preferred.schedule)
+            local = self.calendar()
+            target = scheduled_kelvin(local, preferred.schedule)
+            settled_interval = 60 - local.second - local.microsecond / 1_000_000
         elif preferred.automatic:
             solar = solar_kelvin(self.calendar(), preferred.latitude, preferred.longitude)
             if solar is not None:
@@ -143,7 +146,6 @@ class DisplayRuntime:
             step = 50 if preferred.work_time else 300
             self._kelvin += max(-step, min(step, difference))
         self._instant = False
-        settled_interval = 60 if preferred.work_time else 5
         self._next_tick = now + (settled_interval if self._kelvin == target else 1)
         self._job = "apply"
         self._future = self._executor.submit(self.gamma.apply, self._kelvin)
