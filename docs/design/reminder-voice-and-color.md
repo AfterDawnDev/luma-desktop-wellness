@@ -47,4 +47,11 @@
 
 色温语音建议默认静音。开启后，只在符合时段的阶段切换时通知一次。复用现有显示设备检查、冲突处理和恢复能力。
 
-参考 [Windows 夜间模式的自定时间](https://support.microsoft.com/en-au/windows/hardware/display-graphics/change-display-brightness-and-color-in-windows) 和 [f.lux 的日夜预设与慢速过渡](https://justgetflux.com/news/pages/macquickstart/)。
+### 默认预设与参考来源
+
+保留上表作为新配置和「恢复默认」使用的广东五段预设。曾评估把中午、下午目标分别降到 5000 K、4800 K，并把夜间渐变移到 20:00–21:00。日间长时间使用 5000 K 会让白底偏暖，因此保留中午回到屏幕原色的安排。界面上的 K 值是 Luma 调整屏幕颜色时使用的目标档位，实际观感取决于设备。
+
+- **软件交互**。参考系统的定时开关和桌面软件的慢速过渡。[Windows 夜间模式](https://support.microsoft.com/en-au/windows/hardware/display-graphics/change-display-brightness-and-color-in-windows) · [f.lux 的日夜预设与过渡](https://justgetflux.com/news/pages/macquickstart/)
+- **作息光照**。CIE 与健康成年人室内光照共识讨论的是眼睛接收到的整体光照，涵盖光谱和强度。Luma 的五个色温值来自产品取舍，达到照度建议需要实际测量。[CIE 2024 立场声明](https://www.cie.co.at/publications/cie-position-statement-integrative-lighting-recommending-proper-light-proper-time-3rd) · [Brown 等，2022](https://doi.org/10.1371/journal.pbio.3001571)
+- **屏幕观感**。36 人的屏幕实验比较了 2800 K、4500 K 和 6500 K，并考察了环境亮度。研究适用范围限于所测档位和条件。[屏幕色温与视觉疲劳实验，2024 年在线发表](https://doi.org/10.1080/10447318.2024.2305982)
+- **色温与光谱**。相同色温的光源可以具有不同光谱，对人体生物钟相关感光细胞的刺激也会不同。[Esposito 与 Houser，2022](https://doi.org/10.1038/s41598-022-21755-7)
