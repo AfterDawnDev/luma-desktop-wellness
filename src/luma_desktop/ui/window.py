@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QSlider, QStackedWidget, QVBoxLayout, QWidget,
 )
 
+from luma_desktop import APP_NAME
 from luma_desktop.ui.branding import mascot
 from luma_desktop.ui.controls import ToggleSwitch
 from luma_desktop.ui.icons import glyph, section_icon
@@ -17,7 +18,6 @@ from luma_desktop.ui.page import Page, card
 from luma_desktop.ui.theme import TIMER_ORANGE
 
 
-WINDOW_TITLE = "Luma 桌面健康助手"
 _NAVIGATION = {
     "Overview": "首页", "Display": "显示", "Break": "休息",
     "Hydration": "喝水", "Insights": "统计", "Settings": "设置",
@@ -35,7 +35,7 @@ class MainWindow(QWidget):
         self._can_hide = can_hide
         self._settings_section = None
         self.setObjectName("mainWindow")
-        self.setWindowTitle(WINDOW_TITLE)
+        self.setWindowTitle(APP_NAME)
         self.setWindowIcon(icon)
         self.setMinimumSize(780, 560)
         self.resize(900, 640)
@@ -50,17 +50,12 @@ class MainWindow(QWidget):
         navigation.setContentsMargins(13, 24, 13, 20)
         navigation.setSpacing(12)
         brand = QHBoxLayout()
+        brand.setContentsMargins(0, 7, 0, 7)
         brand.setSpacing(7)
         brand.addWidget(mascot("head", 32, 36))
-        wordmark = QVBoxLayout()
-        wordmark.setSpacing(0)
-        name = QLabel("Luma")
+        name = QLabel(APP_NAME)
         name.setProperty("role", "brandName")
-        wordmark.addWidget(name)
-        description = QLabel("桌面健康助手")
-        description.setProperty("role", "caption")
-        wordmark.addWidget(description)
-        brand.addLayout(wordmark)
+        brand.addWidget(name, alignment=Qt.AlignmentFlag.AlignVCenter)
         brand.addStretch()
         navigation.addLayout(brand)
         navigation.addSpacing(6)
