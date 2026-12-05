@@ -35,6 +35,10 @@ QWidget {{
 }}
 #mainWindow, QDialog {{ background: {PAGE}; }}
 #navigationRail {{ background: {SIDEBAR}; border-right: 1px solid {UTILITY}; }}
+QDialog#reminderPopup {{ background: transparent; }}
+QFrame[role="reminderSurface"] {{ background: {CARD}; border-radius: 18px; }}
+QFrame#displayStatus {{ background: {SURFACE}; border-radius: 15px; }}
+QLabel#displayTemperature {{ font-family: {NUMBER_FONT}; font-size: 20px; font-weight: 700; }}
 
 QMenu {{
     background: {CARD};
@@ -67,6 +71,9 @@ QLabel[role="popupKind"] {{ background: {SELECTED}; color: {ACCENT}; border-radi
                           font-weight: 700; padding: 4px 8px; }}
 QLabel[role="popupTitle"] {{ font-size: 23px; font-weight: 700; }}
 QLabel[role="alert"] {{ color: {TEXT}; background: {UTILITY}; border-radius: 10px; padding: 8px 12px; }}
+QLabel[role="reminderHeading"] {{ font-size: 19px; font-weight: 700; }}
+QLabel[role="breakSequence"] {{ color: {MUTED}; background: {UTILITY}; border: none;
+                              border-radius: 10px; padding: 9px 14px; }}
 
 QFrame[role="card"] {{
     background: {CARD};
@@ -167,14 +174,17 @@ QProgressBar[role="waterProgress"]::chunk {{ background: {WATER_FILL}; border-ra
 QProgressBar[role="restProgress"] {{ background: #FBE9D7; }}
 QProgressBar[role="restProgress"]::chunk {{ background: {TIMER_ORANGE}; border-radius: 5px; }}
 
-QSpinBox, QLineEdit, QTimeEdit {{
+QSpinBox, QDoubleSpinBox, QLineEdit, QTimeEdit, QComboBox[role="timeChoice"] {{
     background: {CARD};
     border: 1px solid {FIELD_BORDER};
     border-radius: 8px;
     padding: 6px 10px;
     selection-background-color: {PRIMARY};
 }}
-QSpinBox:focus, QLineEdit:focus, QTimeEdit:focus {{ border-color: {PRIMARY}; }}
+QSpinBox:focus, QDoubleSpinBox:focus, QLineEdit:focus, QTimeEdit:focus,
+QComboBox[role="timeChoice"]:focus {{ border-color: {PRIMARY}; }}
+QComboBox[role="timeChoice"]::drop-down {{ border: none; width: 24px; }}
+QComboBox[role="timeChoice"]::down-arrow {{ image: url("{ASSETS}/step-down.svg"); width: 12px; height: 8px; }}
 QAbstractSpinBox {{ padding-right: 28px; }}
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{
     subcontrol-origin: border;

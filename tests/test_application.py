@@ -16,8 +16,11 @@ from luma_desktop.storage.settings import Settings, SettingsStore
 from luma_desktop.system.tray import TrayIcon
 from luma_desktop.ui.branding import app_icon
 from luma_desktop.ui.display_page import DisplayPage
+from luma_desktop.ui.reminder_settings import ReminderSettings
 from luma_desktop.ui.theme import CARD, apply_theme
 from luma_desktop.ui.window import MainWindow
+from luma_desktop.ui.work_hours import WorkHoursField
+from tests.test_display_page import FakeBackend
 
 
 class DesktopApplicationTests(TestCase):
@@ -104,6 +107,94 @@ class DesktopApplicationTests(TestCase):
                 self.assertEqual(_run_session(self.app, paths, Mock()), 0)
             if errors:
                 raise errors[0]
+
+    def test_color_defaults_on_and_turning_it_off_survives_another_session(self):
+        with TemporaryDirectory() as directory:
+            paths = AppPaths(Path(directory) / "config", Path(directory) / "local")
+            backend = FakeBackend()
+            errors = []
+
+            def run_session(initially_on):
+                previous = set(self.app.topLevelWidgets())
+
+                def observe():
+                    try:
+                        window = next(
+                            widget for widget in self.app.topLevelWidgets()
+                            if isinstance(widget, MainWindow) and widget not in previous
+                        )
+                        self.addCleanup(window.deleteLater)
+                        page = window.findChild(DisplayPage)
+                        self.assertEqual(page.enabled.isChecked(), initially_on)
+                        self.assertEqual(window.overview.color.isChecked(), initially_on)
+                        if initially_on:
+                            QTest.mouseClick(window.overview.color, Qt.MouseButton.LeftButton)
+                            self.assertFalse(page.enabled.isChecked())
+                            self.assertFalse(window.overview.color.hasFocus())
+                        self.assertFalse(SettingsStore(paths.settings).load().display_enabled)
+                    except Exception as error:
+                        errors.append(error)
+                    finally:
+                        self.app.quit()
+
+                QTimer.singleShot(0, observe)
+                self.assertEqual(_run_session(self.app, paths, Mock()), 0)
+                if errors:
+                    raise errors[0]
+
+            with (
+                patch.object(self.app, "platformName", return_value="windows"),
+                patch("luma_desktop.core.application.StartupEntry"),
+                patch("luma_desktop.core.display_runtime.WindowsGammaBackend", return_value=backend),
+            ):
+                run_session(True)
+                run_session(False)
+
+    def test_break_settings_reveal_and_save_a_long_break_sequence(self):
+        preferences = Settings().reminders
+        controls = ReminderSettings(preferences)
+        page = controls.break_page
+        self.addCleanup(page.deleteLater)
+        saved = QSignalSpy(page.save_requested)
+        self.assertTrue(page._long_options.isHidden())
+        self.assertEqual(controls.proposed(page), preferences)
+        page._fields["short_minutes"].setValue(20)
+        interval = page._fields["short_minutes"]
+        interval._unit.setCurrentIndex(1)
+        self.assertEqual(interval.value(), 20)
+        page._fields["short_seconds"].setValue(20)
+        page._long_enabled.click()
+        self.assertFalse(page._long_options.isHidden())
+        self.assertTrue(page._long_preview.isVisibleTo(page))
+        self.assertEqual(page._long_preview.text(), "前 2 次各 20 秒  →  第 3 次 1 分钟")
+        advanced = controls.proposed(page)
+        self.assertEqual((advanced.short_minutes, advanced.long_every, advanced.long_rest_seconds), (20, 3, 60))
+        self.assertEqual(saved.count(), 3)
+        page._long_duration._unit.setCurrentIndex(1)
+        self.assertEqual(page._long_duration.value(), 60)
+        self.assertEqual(saved.count(), 3)
+        page._fields["short_seconds"].setValue(61)
+        self.assertEqual(controls.proposed(page).long_rest_seconds, 120)
+        self.assertEqual(saved.count(), 4)
+        page._long_enabled.click()
+        self.assertTrue(page._long_options.isHidden())
+        self.assertFalse(page._long_preview.isVisibleTo(page))
+        self.assertEqual(controls.proposed(page).long_every, 0)
+        self.assertEqual(saved.count(), 5)
+
+    def test_hydration_controls_keep_custom_hours_when_all_day_is_toggled(self):
+        controls = ReminderSettings(Settings().reminders)
+        page = controls.water_page
+        self.addCleanup(page.deleteLater)
+        hours = page.findChild(WorkHoursField)
+        saved = QSignalSpy(page.save_requested)
+        hours._all_day.click()
+        self.assertTrue(controls.proposed(page).water_all_day)
+        self.assertFalse(hours._start_button.isEnabled())
+        hours._all_day.click()
+        self.assertEqual(controls.proposed(page), Settings().reminders)
+        self.assertTrue(hours._start_button.isEnabled())
+        self.assertEqual(saved.count(), 2)
 
     @skipUnless(sys.platform == "win32", "The command-line application currently targets Windows")
     def test_second_launch_reopens_existing_window_and_exit_releases_lock(self):

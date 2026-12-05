@@ -1,8 +1,8 @@
 """A single non-modal surface for all due reminders."""
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from luma_desktop.reminders.scheduler import Action, BREAK_KINDS, Kind, Snapshot
 from luma_desktop.ui.branding import mascot
@@ -11,7 +11,7 @@ from luma_desktop.ui.page import card
 
 LABELS = {
     Kind.LONG_BREAK: "长休息",
-    Kind.SHORT_BREAK: "短休息",
+    Kind.SHORT_BREAK: "休息",
     Kind.HYDRATION: "喝水",
 }
 
@@ -27,18 +27,27 @@ class ReminderPopup(QDialog):
     start_rest = Signal(object)
 
     def __init__(self, parent) -> None:
-        super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint)
+        super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
+                         | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setObjectName("reminderPopup")
         self.setWindowTitle("Luma 提醒")
-        self.setFixedWidth(405)
+        self.setFixedWidth(390)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(9)
+        layout.setContentsMargins(0, 0, 0, 0)
+        sections = QVBoxLayout()
+        sections.setSpacing(18)
+        surface = card(sections)
+        surface.setProperty("role", "reminderSurface")
+        layout.addWidget(surface)
         self.rows = {}
         self._titles = {}
         self._finish_buttons = {}
         for kind, label in LABELS.items():
-            block = QVBoxLayout()
+            frame = QWidget()
+            block = QVBoxLayout(frame)
+            block.setContentsMargins(0, 0, 0, 0)
             block.setSpacing(10)
             intro = QHBoxLayout()
             intro.setSpacing(14)
@@ -81,8 +90,7 @@ class ReminderPopup(QDialog):
             actions.setColumnStretch(0, 1)
             actions.setColumnStretch(1, 1)
             block.addLayout(actions)
-            frame = card(block)
-            layout.addWidget(frame)
+            sections.addWidget(frame)
             self.rows[kind] = (frame, detail, primary)
         self._break_prompt = -1
 
@@ -99,11 +107,13 @@ class ReminderPopup(QDialog):
         if not visible:
             self.hide()
             return
+        for kind in self.rows.keys() - visible:
+            self.rows[kind][0].hide()
         for kind, (frame, detail, primary) in self.rows.items():
-            was_shown = frame.isVisible()
-            frame.setVisible(kind in visible)
             if kind not in visible:
                 continue
+            was_shown = frame.isVisible()
+            frame.show()
             title = self._titles[kind]
             if kind == Kind.HYDRATION:
                 title.setText("喝口水啦～")
@@ -116,18 +126,25 @@ class ReminderPopup(QDialog):
             if resting:
                 title.setText("休息中" if state.rest_seconds else "休息时间到啦")
                 detail.setText(f"还有 {state.rest_seconds} 秒" if state.rest_seconds else "准备好就回来吧。")
+            elif kind == Kind.LONG_BREAK:
+                title.setText("起来活动一下吧～")
+                detail.setText("离开屏幕走两步，松松肩膀。")
             else:
                 title.setText("该休息一下啦～")
                 if not was_shown:
                     self._break_prompt = (self._break_prompt + 1) % len(BREAK_PROMPTS)
                 detail.setText(BREAK_PROMPTS[self._break_prompt])
-        self.adjustSize()
         if not self.isVisible():
-            screen = self.parentWidget().screen() or QGuiApplication.primaryScreen()
-            if screen:
-                area = screen.availableGeometry()
-                self.move(area.right() - self.width() - 24, area.bottom() - self.height() - 24)
+            self._fit_to_corner()
             self.show()
+        QTimer.singleShot(0, self, self._fit_to_corner)
+
+    def _fit_to_corner(self) -> None:
+        self.adjustSize()
+        screen = self.parentWidget().screen() or QGuiApplication.primaryScreen()
+        if screen:
+            area = screen.availableGeometry()
+            self.move(area.right() - self.width() - 24, area.bottom() - self.height() - 24)
 
     def reject(self) -> None:
         visible = [kind for kind, (frame, _, _) in self.rows.items() if frame.isVisible()]

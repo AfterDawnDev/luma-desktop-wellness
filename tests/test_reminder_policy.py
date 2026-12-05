@@ -12,10 +12,9 @@ def local_time(hour: int, minute: int = 0) -> datetime:
 class ReminderPolicyTests(TestCase):
     def test_requested_default_cadences(self):
         rests, water = BreakPolicy(), HydrationPolicy()
-        self.assertEqual(rests.short_interval, timedelta(minutes=20))
-        self.assertEqual(rests.short_duration, timedelta(seconds=20))
-        self.assertEqual(rests.long_interval, timedelta(hours=1))
-        self.assertEqual(rests.long_duration, timedelta(minutes=5))
+        self.assertEqual(rests.short_interval, timedelta(minutes=30))
+        self.assertEqual(rests.short_duration, timedelta(minutes=1))
+        self.assertEqual(rests.long_every, 0)
         self.assertEqual(water.interval, timedelta(minutes=45))
         self.assertEqual(water.daily_goal, 8)
 
@@ -37,7 +36,11 @@ class ReminderPolicyTests(TestCase):
 
     def test_rejects_invalid_intervals_and_goal(self):
         with self.assertRaises(ValueError):
-            BreakPolicy(short_interval=timedelta(seconds=10))
+            BreakPolicy(short_interval=timedelta(0))
+        with self.assertRaises(ValueError):
+            BreakPolicy(long_every=1)
+        with self.assertRaises(ValueError):
+            BreakPolicy(long_every=3, long_duration=timedelta(seconds=59))
         with self.assertRaises(ValueError):
             HydrationPolicy(interval=timedelta(0))
         with self.assertRaises(ValueError):

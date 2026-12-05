@@ -27,18 +27,19 @@ class WorkHours:
 @dataclass(frozen=True)
 class BreakPolicy:
     enabled: bool = True
-    short_interval: timedelta = timedelta(minutes=20)
-    short_duration: timedelta = timedelta(seconds=20)
-    long_interval: timedelta = timedelta(hours=1)
-    long_duration: timedelta = timedelta(minutes=5)
+    short_interval: timedelta = timedelta(minutes=30)
+    short_duration: timedelta = timedelta(minutes=1)
+    long_every: int = 0
+    long_duration: timedelta = timedelta(minutes=1)
+    work_hours: WorkHours = WorkHours()
 
     def __post_init__(self) -> None:
-        if not timedelta(0) < self.short_duration < self.short_interval:
-            raise ValueError("Short break duration must be shorter than its interval")
-        if not timedelta(0) < self.long_duration < self.long_interval:
-            raise ValueError("Long break duration must be shorter than its interval")
-        if self.long_interval < self.short_interval:
-            raise ValueError("Long breaks cannot be scheduled more often than short breaks")
+        if min(self.short_interval, self.short_duration, self.long_duration) <= timedelta(0):
+            raise ValueError("休息间隔和时长必须大于零。")
+        if type(self.long_every) is not int or self.long_every == 1 or self.long_every < 0:
+            raise ValueError("长休息应安排在每轮第 2 次或之后。")
+        if self.long_every and self.long_duration <= self.short_duration:
+            raise ValueError("长休息要比普通休息更长。")
 
 
 @dataclass(frozen=True)

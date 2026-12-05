@@ -12,40 +12,49 @@ from luma_desktop.reminders.policy import BreakPolicy, HydrationPolicy, WorkHour
 @dataclass(frozen=True)
 class ReminderPreferences:
     break_enabled: bool = True
-    short_minutes: int = 20
-    short_seconds: int = 20
-    long_minutes: int = 60
-    long_rest_minutes: int = 5
+    short_minutes: int = 30
+    short_seconds: int = 60
+    long_every: int = 0
+    long_rest_seconds: int = 60
     water_enabled: bool = True
     water_minutes: int = 45
     daily_goal: int = 8
     work_start: str = "09:00"
     work_end: str = "22:00"
+    water_all_day: bool = False
+    break_start: str = "09:00"
+    break_end: str = "22:00"
+    break_all_day: bool = False
 
     def policies(self) -> tuple[BreakPolicy, HydrationPolicy]:
-        if any(type(value) is not bool for value in (self.break_enabled, self.water_enabled)):
+        flags = (self.break_enabled, self.water_enabled, self.water_all_day, self.break_all_day)
+        if any(type(value) is not bool for value in flags):
             raise ValueError("提醒开关的格式无效。")
         for value, maximum in (
-            (self.short_minutes, 240), (self.short_seconds, 600), (self.long_minutes, 480),
-            (self.long_rest_minutes, 60), (self.water_minutes, 240), (self.daily_goal, 99),
+            (self.short_minutes, 240), (self.short_seconds, 600),
+            (self.long_rest_seconds, 3600), (self.water_minutes, 240), (self.daily_goal, 99),
         ):
             if type(value) is not int or not 1 <= value <= maximum:
                 raise ValueError("提醒间隔、时长或每日目标超出允许范围。")
-        if self.short_seconds >= 60 * self.short_minutes:
-            raise ValueError("短休息时长必须小于工作间隔。")
-        if self.long_rest_minutes >= self.long_minutes or self.long_minutes < self.short_minutes:
-            raise ValueError("长休息时长必须小于间隔，且长休息间隔不能小于短休息间隔。")
+        if type(self.long_every) is not int or not 0 <= self.long_every <= 99:
+            raise ValueError("每轮休息次数超出允许范围。")
         return (
             BreakPolicy(
                 self.break_enabled, timedelta(minutes=self.short_minutes),
-                timedelta(seconds=self.short_seconds), timedelta(minutes=self.long_minutes),
-                timedelta(minutes=self.long_rest_minutes),
+                timedelta(seconds=self.short_seconds), self.long_every,
+                timedelta(seconds=self.long_rest_seconds),
+                _work_hours(self.break_start, self.break_end, self.break_all_day),
             ),
             HydrationPolicy(
                 self.water_enabled, timedelta(minutes=self.water_minutes), self.daily_goal,
-                WorkHours(_parse_time(self.work_start), _parse_time(self.work_end)),
+                _work_hours(self.work_start, self.work_end, self.water_all_day),
             ),
         )
+
+
+def _work_hours(start: str, end: str, all_day: bool) -> WorkHours:
+    opening, closing = _parse_time(start), _parse_time(end)
+    return WorkHours(opening, opening if all_day else closing)
 
 
 def _parse_time(value: object) -> time:

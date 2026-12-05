@@ -24,6 +24,7 @@ class Settings:
     start_on_login: bool = False
     reminders: ReminderPreferences = ReminderPreferences()
     display: DisplayPreferences = DisplayPreferences(work_time=True)
+    display_enabled: bool = True
 
 
 class SettingsStore:
@@ -44,6 +45,8 @@ class SettingsStore:
             raise SettingsError("启动到托盘必须是开或关。")
         if type(settings.start_on_login) is not bool:
             raise SettingsError("开机启动必须是开或关。")
+        if type(settings.display_enabled) is not bool:
+            raise SettingsError("色温开关的格式无效。")
         data = self._read()
         self._decode(data)
         try:
@@ -53,6 +56,7 @@ class SettingsStore:
             raise SettingsError(str(error)) from error
         data["start_in_tray"] = settings.start_in_tray
         data["start_on_login"] = settings.start_on_login
+        data["display_enabled"] = settings.display_enabled
         for key in ("reminders", "display"):
             data.setdefault(key, {}).update(asdict(getattr(settings, key)))
         write_json(self.path, data)
@@ -80,6 +84,8 @@ class SettingsStore:
             raise SettingsError("启动到托盘必须是开或关。")
         if type(data.get("start_on_login", False)) is not bool:
             raise SettingsError("开机启动必须是开或关。")
+        if type(data.get("display_enabled", True)) is not bool:
+            raise SettingsError("色温开关的格式无效。")
         return data
 
     @staticmethod
@@ -109,6 +115,7 @@ class SettingsStore:
         settings = Settings(
             start_in_tray=data.get("start_in_tray", False),
             start_on_login=data.get("start_on_login", False),
+            display_enabled=data.get("display_enabled", True),
             **sections,
         )
         try:

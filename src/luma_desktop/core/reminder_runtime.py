@@ -144,6 +144,8 @@ class ReminderRuntime:
         water = self._counts.get(Kind.HYDRATION, 0)
         if self.scheduler.paused:
             focus = "提醒已暂停"
+        elif self.scheduler.breaks.enabled and state.seconds_to_break is None and state.resting is None:
+            focus = "休息提醒时段外"
         elif idle >= self.scheduler.IDLE_LIMIT:
             focus = "暂离电脑"
         elif suppress:
