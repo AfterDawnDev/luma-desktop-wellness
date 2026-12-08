@@ -140,7 +140,7 @@ def install_directory() -> Path | None:
 
 
 def apply_script(setup: Path, install_dir: Path | None) -> str:
-    """A batch file that waits for Luma to exit, then installs silently."""
+    """Waits for Luma to exit, installs silently, and reopens the wizard on failure."""
     # NSIS reads /D from the raw command line: last argument, never quoted.
     target = f" /D={install_dir}" if install_dir else ""
     return (
@@ -151,8 +151,11 @@ def apply_script(setup: Path, install_dir: Path | None) -> str:
         "  ping -n 2 127.0.0.1 >nul\r\n"
         "  goto wait\r\n"
         ")\r\n"
-        f'start "" "{setup}" /S{target}\r\n'
-        'del "%~f0"\r\n'
+        f'"{setup}" /S{target}\r\n'
+        "if errorlevel 1 (\r\n"
+        f'  "{setup}"\r\n'
+        ")\r\n"
+        'del "%~f0" >nul 2>&1\r\n'
     )
 
 

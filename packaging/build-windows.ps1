@@ -62,6 +62,18 @@ if ($Package -ne 'Installer') {
     & $python -B -m zipfile -c (Join-Path $staged "Luma-$version-Portable-x64.zip") $payload
     if ($LASTEXITCODE -ne 0) { throw 'Portable ZIP build failed.' }
 }
+$verifyTemplate = @'
+@echo off
+rem Checks the installer against SHA256SUMS.txt before starting it.
+setlocal
+set "HERE=%~dp0"
+set "SETUP=Luma-@VERSION@-Setup-x64.exe"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$d='%HERE%'; $n='%SETUP%'; $s=Join-Path $d $n; $line=(Get-Content (Join-Path $d 'SHA256SUMS.txt') | Where-Object { $_ -match [regex]::Escape($n) }); $e=($line -split '\s+')[0]; $a=(Get-FileHash $s -Algorithm SHA256).Hash.ToLower(); if ($a -eq $e) { Start-Process $s } else { Write-Host 'Checksum mismatch. The installer was not started.' -ForegroundColor Red; pause }"
+'@
+$verify = $verifyTemplate.Replace('@VERSION@', $version)
+$verifyPath = Join-Path $staged 'verify-and-run.cmd'
+[IO.File]::WriteAllText($verifyPath, $verify, [Text.UTF8Encoding]::new($false))
+
 $sha = [Security.Cryptography.SHA256]::Create()
 Get-ChildItem -LiteralPath $staged -File | ForEach-Object {
     $stream = $_.OpenRead()

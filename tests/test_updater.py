@@ -158,3 +158,9 @@ class ApplyScriptTests(TestCase):
         script = apply_script(Path(r"C:\updates\Luma-1.2.0-Setup-x64.exe"), None)
         self.assertIn("/S\r\n", script)
         self.assertNotIn("/D=", script)
+
+    def test_script_reopens_the_wizard_when_the_silent_install_fails(self):
+        setup = Path(r"C:\updates\Luma-1.2.0-Setup-x64.exe")
+        script = apply_script(setup, None)
+        self.assertIn("if errorlevel 1", script)
+        self.assertEqual(script.count('"C:\\updates\\Luma-1.2.0-Setup-x64.exe"'), 2)
