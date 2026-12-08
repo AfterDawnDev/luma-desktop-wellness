@@ -4,6 +4,7 @@ from pathlib import Path
 import threading
 
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QMessageBox
 
 from luma_desktop import __version__
 from luma_desktop.core.updater import (
@@ -38,12 +39,24 @@ class UpdateRuntime(QObject):
         release = self._release
         if release is None:
             return
+        if not self._confirm(release):
+            return
         target = install_directory()
         self.window.set_update_busy(True)
         if self._synchronous:
             self._installed(*self._run_install(release, target))
         else:
             threading.Thread(target=self._thread_install, args=(release, target), daemon=True).start()
+
+    def _confirm(self, release: Release) -> bool:
+        answer = QMessageBox.question(
+            self.window,
+            "安装更新",
+            f"现在安装 {release.label}？\n\n"
+            "Luma 会先退出，再静默覆盖到原来的安装目录，完成后可以重新打开。\n"
+            "如果 Windows 弹出“已保护你的电脑”，请选择「更多信息」→「仍要运行」。",
+        )
+        return answer == QMessageBox.StandardButton.Yes
 
     # worker bodies
 

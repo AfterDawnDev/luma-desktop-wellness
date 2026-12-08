@@ -1,7 +1,7 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from luma_desktop.core.update_runtime import UpdateRuntime
 from luma_desktop.core.updater import Release, UpdateError
@@ -10,6 +10,8 @@ from luma_desktop.ui.window import MainWindow
 
 _APP = None
 RELEASE = Release("v1.2.0", (1, 2, 0), "https://example.invalid/setup.exe", None)
+ACCEPT = QMessageBox.StandardButton.Yes
+DECLINE = QMessageBox.StandardButton.No
 
 
 def qt_app() -> QApplication:
@@ -68,10 +70,20 @@ class UpdateRuntimeTests(TestCase):
     def test_installing_without_an_install_directory_explains_why(self):
         runtime = self.make(result=RELEASE)
         runtime.check()
-        with patch("luma_desktop.core.update_runtime.install_directory", return_value=None):
+        with patch("luma_desktop.core.update_runtime.install_directory", return_value=None), \
+                patch("luma_desktop.core.update_runtime.QMessageBox.question", return_value=ACCEPT):
             self.window.install_update.click()
         self.assertIn("开发运行", self.window.update_status.text())
         self.assertTrue(self.window.check_updates.isEnabled())
+
+    def test_declining_the_confirmation_installs_nothing(self):
+        runtime = self.make(result=RELEASE)
+        runtime.check()
+        with patch("luma_desktop.core.update_runtime.install_directory") as directory, \
+                patch("luma_desktop.core.update_runtime.QMessageBox.question", return_value=DECLINE):
+            self.window.install_update.click()
+        directory.assert_not_called()
+        self.assertIn("1.2.0", self.window.update_status.text())
 
     def test_the_initial_status_names_the_running_version(self):
         runtime = self.make()
