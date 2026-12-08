@@ -9,6 +9,8 @@ from PySide6.QtWidgets import QApplication
 
 from luma_desktop.core.display_runtime import DisplayRuntime
 from luma_desktop.core.reminder_runtime import ReminderRuntime
+from luma_desktop.core.update_runtime import UpdateRuntime
+from luma_desktop.core.updater import Updater
 from luma_desktop.platform.windows_events import WindowsEvents
 from luma_desktop.platform.windows_startup import StartupEntry
 from luma_desktop.storage.paths import AppPaths
@@ -117,6 +119,9 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     display = DisplayRuntime(app, display_page, window.dim_enabled, paths, settings.display, show_display_summary)
     window.overview.color.toggled.connect(display_page.enabled.setChecked)
     display_page.enabled.toggled.connect(window.overview.set_color)
+
+    updates = UpdateRuntime(window, Updater(paths.local / "updates"))
+    updates.installing.connect(app.quit)
 
     def save_preferences(updated: Settings) -> bool:
         nonlocal settings

@@ -52,7 +52,7 @@ if ($Package -ne 'Portable') {
     $previousTemp, $previousTmp = $env:TEMP, $env:TMP
     try {
         $env:TEMP = $env:TMP = $work
-        & $makensis "/DVERSION=$version" "/DPAYLOAD=$payload" "/DSETUP=$setup" "/DICON_FILE=$icon" "$PSScriptRoot\Luma.nsi"
+        & $makensis '/INPUTCHARSET' 'UTF8' "/DVERSION=$version" "/DPAYLOAD=$payload" "/DSETUP=$setup" "/DICON_FILE=$icon" "$PSScriptRoot\Luma.nsi"
         if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
     } finally {
         $env:TEMP, $env:TMP = $previousTemp, $previousTmp

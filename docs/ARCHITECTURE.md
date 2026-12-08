@@ -20,6 +20,12 @@ Break 弹窗轮换远眺、起身和拉伸提示。旧版 Activity 的记录保�
 
 Insights 从同一张 `reminder_events` 表按 `local_day` 聚合出完成与已响应次数，页面展示今天和最近七天。完成率的分母是已响应次数（完成、跳过、稍后），没有响应过的日子显示「暂无记录」，不做健康评分。
 
+## 安装与应用内更新
+
+安装包由 `packaging/build-windows.ps1` 生成：PyInstaller 产出 onedir 程序目录，NSIS 打包成 `Luma-<版本>-Setup-x64.exe`，同时输出便携版 ZIP 与 `SHA256SUMS.txt`。`packaging/Luma.nsi` 的目录页让用户选择父目录，脚本固定补上 `luma-desktop-wellness` 并显示最终路径；安装位置写入卸载项的 `InstallLocation`，升级时由 `InstallDirRegKey` 沿用。源码里有中文，构建时 NSIS 需要 `/INPUTCHARSET UTF8`。
+
+更新由 `core/updater.py` 负责：读取 GitHub 最新发布，比较 `luma_desktop.__version__`，下载安装包和 `SHA256SUMS.txt` 并校验摘要，然后写入一个等待 Luma 退出的批处理，通过它静默安装到原目录。`core/update_runtime.py` 把检查和下载放到工作线程，结果回到窗口；安装启动后发出 `installing`，由应用退出。网络失败、缺少安装包或校验不符都会给出中文提示，不会安装未经验证的文件。
+
 ## 显示边界和恢复流程
 
 Windows 启动时按保存的色温开关决定是否启用原生 Gamma 调节，初始偏好为开启。上次的曲线待恢复时，等待用户通过显示页处理。Luma 先辨认显示器与色彩状态，把原始曲线及即将写入的曲线保存到 `%LOCALAPPDATA%\Luma\recovery\display-session.json`，再写入并读回核对。设置通过工作线程串行执行。

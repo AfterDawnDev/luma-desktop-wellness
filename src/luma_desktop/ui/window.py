@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QSlider, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from luma_desktop import APP_NAME
+from luma_desktop import APP_NAME, __version__
 from luma_desktop.platform.windows_events import is_nonclient_activation
 from luma_desktop.ui.branding import mascot
 from luma_desktop.ui.controls import ToggleSwitch
@@ -29,6 +29,8 @@ class MainWindow(QWidget):
     start_in_tray_changed = Signal(bool)
     start_on_login_changed = Signal(bool)
     dim_level_changed = Signal(int)
+    check_updates_requested = Signal()
+    install_update_requested = Signal()
     exit_requested = Signal()
 
     def __init__(self, icon: QIcon, can_hide: Callable[[], bool]) -> None:
@@ -142,6 +144,29 @@ class MainWindow(QWidget):
         settings_body.setContentsMargins(0, 0, 0, 0)
         settings_body.addWidget(card(preferences, max_width=560))
         settings_body.addWidget(card(dim_header, dim_row, max_width=560))
+
+        update_header = QHBoxLayout()
+        update_header.addWidget(QLabel("更新"), stretch=1)
+        self.update_version = QLabel(f"当前版本 {__version__}")
+        self.update_version.setProperty("role", "caption")
+        update_header.addWidget(self.update_version)
+        self.update_status = QLabel()
+        self.update_status.setProperty("role", "caption")
+        self.update_status.setWordWrap(True)
+        self.check_updates = QPushButton("检查更新")
+        self.check_updates.clicked.connect(self.check_updates_requested.emit)
+        self.install_update = QPushButton("安装更新")
+        self.install_update.setProperty("role", "primary")
+        self.install_update.clicked.connect(self.install_update_requested.emit)
+        self.install_update.hide()
+        update_actions = QHBoxLayout()
+        update_actions.setSpacing(10)
+        update_actions.addWidget(self.check_updates)
+        update_actions.addWidget(self.install_update)
+        update_actions.addStretch()
+        settings_body.addWidget(
+            card(update_header, self.update_status, update_actions, max_width=560),
+        )
         self.add_section("Settings", self.settings_page, "启动方式与显示偏好")
 
         self.status = QLabel()
@@ -234,6 +259,20 @@ class MainWindow(QWidget):
         with QSignalBlocker(self.dim_level):
             self.dim_level.setValue(value)
         self._show_dim_level(value)
+
+    def set_update_status(self, message: str) -> None:
+        self.update_status.setText(message)
+
+    def set_update_available(self, label: str | None) -> None:
+        if label is None:
+            self.install_update.hide()
+            return
+        self.install_update.setText(f"安装 {label}")
+        self.install_update.show()
+
+    def set_update_busy(self, busy: bool) -> None:
+        self.check_updates.setEnabled(not busy)
+        self.install_update.setEnabled(not busy)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._can_hide():

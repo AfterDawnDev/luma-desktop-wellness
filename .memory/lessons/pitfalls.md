@@ -60,6 +60,24 @@ Reusable warnings about mistakes that are easy to repeat.
 - Reflection: When sizes are right but positions are wrong, print `item.geometry()` for every layout item instead of adjusting paddings by guesswork.
 - Source: 2026-12-01 interface rework; fixed in `ui/page.py` and `MainWindow.add_section`.
 
+## 2026-12-08 - Unsigned Installer Stops On SmartScreen
+
+- Status: active
+- Pitfall: Running the freshly built NSIS setup, even when it was built locally, makes Windows launch `smartscreen.exe` and show "Windows 已保护你的电脑". A scripted silent install then blocks with no output; `Start-Process -Wait` never returns and the shell command times out.
+- Impact: installer smoke tests hang for the full timeout, and the in-app one-click update can stall the same way if nobody clicks the prompt.
+- Avoidance: test installers interactively once and confirm the prompt; when scripting, look for a `smartscreen` process and treat it as a blocked window rather than a slow install. Tell users to choose 「更多信息」→「仍要运行」. Code signing is the real fix.
+- Reflection: a hanging GUI process with no output is usually waiting on a dialog; check for helper processes instead of raising timeouts.
+- Source: 2026-12-08 v1.2 build; silent install of `dist\v1.2.0\Luma-1.2.0-Setup-x64.exe` blocked until the SmartScreen window was killed.
+
+## 2026-12-08 - NSIS Needs UTF-8 Input Charset For Chinese Text
+
+- Status: active
+- Pitfall: `makensis` reads `.nsi` files as the ANSI code page by default. A UTF-8 script with Chinese strings fails with `Bad text encoding` at the first such line, and saving the file with a BOM fights the repository's no-BOM rule.
+- Impact: build aborts even though the script is valid.
+- Avoidance: pass `/INPUTCHARSET UTF8` to `makensis` (already in `packaging/build-windows.ps1`). Keep the project files UTF-8 without BOM.
+- Source: 2026-12-08 installer work.
+
+
 ## 2026-12-02 - Separate stage controls from clock time
 
 - Status: active
