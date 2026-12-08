@@ -45,6 +45,24 @@ class SettingsTests(TestCase):
         self.store.save(Settings(start_on_login=False))
         self.assertFalse(SettingsStore(self.path).load().start_on_login)
 
+    def test_hydration_all_day_remembers_a_saved_overnight_window(self):
+        settings = self.store.initialize()
+        overnight = replace(settings.reminders, work_start="22:00", work_end="07:10")
+        all_day = replace(overnight, water_all_day=True)
+        self.store.save(replace(settings, reminders=all_day))
+        loaded = self.store.load().reminders
+        self.assertEqual(loaded, all_day)
+        self.assertEqual(loaded.policies()[1].work_hours.start, loaded.policies()[1].work_hours.end)
+        self.assertEqual(replace(loaded, water_all_day=False).policies(), overnight.policies())
+
+    def test_break_hours_are_saved_independently_of_hydration(self):
+        settings = self.store.initialize()
+        reminders = replace(settings.reminders, break_start="22:00", break_end="07:10")
+        self.store.save(replace(settings, reminders=reminders))
+        loaded = self.store.load().reminders
+        self.assertEqual(loaded, reminders)
+        self.assertEqual(loaded.policies()[1], settings.reminders.policies()[1])
+
     def test_v1_activity_options_remain_readable_with_an_edited_color_schedule(self):
         self.store.initialize()
         self.path.write_text(json.dumps({
@@ -61,6 +79,20 @@ class SettingsTests(TestCase):
         self.assertEqual(self.store.load().display, display)
         raw = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual(raw["reminders"]["activity_minutes"], 35)
+
+    def test_legacy_rest_timing_loads_and_new_options_round_trip(self):
+        self.path.parent.mkdir()
+        previous = {"short_minutes": 40, "short_seconds": 25, "long_minutes": 60, "long_rest_minutes": 5}
+        self.path.write_text(json.dumps({"schema_version": 1, "reminders": previous}), encoding="utf-8")
+        settings = self.store.load()
+        self.assertTrue(settings.display_enabled)
+        self.assertEqual((settings.reminders.short_minutes, settings.reminders.short_seconds), (40, 25))
+        self.assertEqual(settings.reminders.long_every, 0)
+        updated = replace(settings, display_enabled=False, reminders=replace(settings.reminders, long_every=3))
+        self.store.save(updated)
+        self.assertEqual(self.store.load(), updated)
+        raw = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(raw["reminders"]["long_minutes"], 60)
 
     def test_loading_a_saved_display_mode_retains_it(self):
         self.store.initialize()

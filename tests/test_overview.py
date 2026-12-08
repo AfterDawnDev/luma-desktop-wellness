@@ -22,11 +22,14 @@ class OverviewPageTests(TestCase):
         try:
             keys = ("display", "rest", "water", "today")
             self.assertEqual({page.value(key) for key in keys}, {"—"})
+            page.set_color(True)
             page.present(
                 "色温 4500 K", Snapshot((), 718, 1800, None, 0, .4, .33),
                 rests=2, drinks=3, goal=8, responded_rests=5, history_issue="记录暂不可读",
             )
             self.assertEqual(page.value("display"), "色温 4500 K")
+            self.assertFalse(page._temperature.isHidden())
+            self.assertEqual(page._temperature.accessibleName(), "4500 K")
             self.assertEqual(page.value("rest"), "11:58")
             self.assertEqual(page.value("water"), "30 分钟")
             self.assertEqual(page.value("today"), "休息 2 次  ·  喝水 3/8 次")
@@ -38,6 +41,8 @@ class OverviewPageTests(TestCase):
             self.assertEqual(page._water_timer_progress.value(), 33)
             self.assertEqual(page._ring._progress, .4)
             self.assertEqual(page.history_status.text(), "记录暂不可读")
+            page.set_color(False)
+            self.assertTrue(page._temperature.isHidden())
         finally:
             page.deleteLater()
 

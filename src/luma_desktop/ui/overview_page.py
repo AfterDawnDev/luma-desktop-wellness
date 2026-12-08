@@ -201,8 +201,9 @@ class OverviewPage(QWidget):
         details = QVBoxLayout()
         details.setSpacing(2)
         details.addWidget(_label("屏幕色温", "reminderLabel"))
-        self._temperature = _label("—", "homeNumber")
+        self._temperature = _label("", "homeNumber")
         self._temperature.setMinimumHeight(44)
+        self._temperature.hide()
         details.addWidget(self._temperature)
         row.addLayout(details)
         rule = QFrame()
@@ -211,7 +212,9 @@ class OverviewPage(QWidget):
         row.addWidget(rule, alignment=Qt.AlignmentFlag.AlignVCenter)
         self._temperature_preview = TemperaturePreview()
         row.addWidget(self._temperature_preview, stretch=1)
-        self.color = ToggleSwitch("本次运行启用色温")
+        self.color = ToggleSwitch("启用色温")
+        self.color.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.color.toggled.connect(self._hide_temperature_when_off)
         row.addWidget(self.color)
         frame = card(row)
         frame.setProperty("role", "overviewGlass")
@@ -269,9 +272,12 @@ class OverviewPage(QWidget):
 
         _number(self._water_value, water, 32)
         self._water_timer_progress.setValue(round(100 * state.water_progress))
-        temperature = display.removeprefix("色温目标 ").removeprefix("色温 ").partition("（")[0]
-        _number(self._temperature, temperature, 33)
-        self._temperature.setToolTip(display)
+        if self.color.isChecked() and display.startswith(("色温目标 ", "色温 ")):
+            reading = display.removeprefix("色温目标 ").removeprefix("色温 ").partition("（")[0]
+            _number(self._temperature, reading, 33)
+            self._temperature.setVisible(True)
+        else:
+            self._temperature.hide()
 
         _number(self._records["Break"], f"{rests} 次", 23)
         _number(self._records["Hydration"], f"{drinks}/{goal} 次", 23)
@@ -293,6 +299,11 @@ class OverviewPage(QWidget):
     def set_color(self, enabled: bool) -> None:
         with QSignalBlocker(self.color):
             self.color.setChecked(enabled)
+        self._hide_temperature_when_off(enabled)
+
+    def _hide_temperature_when_off(self, enabled: bool) -> None:
+        if not enabled:
+            self._temperature.hide()
 
     def set_paused(self, paused: bool) -> None:
         with QSignalBlocker(self.pause):

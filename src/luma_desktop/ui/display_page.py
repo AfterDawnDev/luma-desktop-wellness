@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
-from PySide6.QtWidgets import QLabel, QHBoxLayout, QPushButton, QSlider, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QHBoxLayout, QPushButton, QSlider, QVBoxLayout, QWidget
 
 from luma_desktop.display.schedule import GUANGDONG_SCHEDULE, LOWEST_KELVIN, NEUTRAL_KELVIN
 from luma_desktop.storage.preferences import DisplayPreferences
@@ -22,15 +22,25 @@ class DisplayPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(12)
 
-        state = QHBoxLayout()
-        self._current = QLabel("色温关闭")
-        self._current.setProperty("role", "section")
+        surface = QFrame()
+        surface.setObjectName("displayStatus")
+        state = QHBoxLayout(surface)
+        state.setContentsMargins(16, 8, 14, 8)
+        state.setSpacing(12)
+        caption = QLabel("当前色温")
+        caption.setProperty("muted", True)
+        state.addWidget(caption)
+        self._current = QLabel()
+        self._current.setObjectName("displayTemperature")
+        self._current.hide()
         state.addWidget(self._current)
         state.addStretch()
-        self.enabled = ToggleSwitch("本次运行启用色温")
+        self.enabled = ToggleSwitch("启用色温")
+        self.enabled.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.enabled.setToolTip("关闭后恢复屏幕原色。")
+        self.enabled.toggled.connect(lambda _enabled: self._current.hide())
         state.addWidget(self.enabled)
-        outer.addLayout(state)
+        outer.addWidget(surface)
 
         self._mode = QLabel()
         self._mode.setProperty("role", "section")
@@ -90,12 +100,14 @@ class DisplayPage(QWidget):
         self._restore.setVisible(recovery_pending)
 
     def set_summary(self, summary: str) -> None:
-        if summary.startswith("色温目标 "):
-            kelvin = summary.removeprefix("色温目标 ").partition("（")[0]
-            summary = f"当前色温  {kelvin}"
-            if kelvin == f"{NEUTRAL_KELVIN} K":
-                summary += " · 原色"
-        self._current.setText(summary)
+        if not self.enabled.isChecked() or not summary.startswith("色温目标 "):
+            self._current.hide()
+            return
+        reading = summary.removeprefix("色温目标 ").partition("（")[0]
+        if reading == f"{NEUTRAL_KELVIN} K":
+            reading += " · 原色"
+        self._current.setText(reading)
+        self._current.show()
 
     def _show_kelvin(self, kelvin: int) -> None:
         self._kelvin_value.setText(f"{kelvin} K")

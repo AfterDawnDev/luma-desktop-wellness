@@ -58,11 +58,15 @@ class ReminderScheduler:
         self.breaks = breaks
         self.water = water
         self.paused = False
-        self._cycles = {kind: _Cycle(self._interval(kind)) for kind in (*BREAK_KINDS, Kind.HYDRATION)}
+        self._cycles = {
+            kind: _Cycle(self._interval(kind)) for kind in (Kind.SHORT_BREAK, Kind.HYDRATION)
+        }
+        self._break_number = 1
         self._last: tuple[float, float] | None = None
         self._waiting_since: float | None = None
         self._showing = False
         self._may_count = False
+        self._break_hours = False
         self._water_hours = False
         self._can_prompt = False
         self._rest: tuple[Kind, float] | None = None
@@ -71,9 +75,14 @@ class ReminderScheduler:
     def _interval(self, kind: Kind) -> float:
         if kind == Kind.HYDRATION:
             return self.water.interval.total_seconds()
-        if kind == Kind.LONG_BREAK:
-            return self.breaks.long_interval.total_seconds()
         return self.breaks.short_interval.total_seconds()
+
+    def _break_kind(self) -> Kind:
+        return Kind.LONG_BREAK if self._break_number == self.breaks.long_every else Kind.SHORT_BREAK
+
+    def _reset_break_cycle(self) -> None:
+        self._cycles[Kind.SHORT_BREAK] = _Cycle(self._interval(Kind.SHORT_BREAK))
+        self._break_number = 1
 
     def invalidate_sample(self) -> None:
         self._last = None
@@ -83,8 +92,8 @@ class ReminderScheduler:
     def configure(self, breaks: BreakPolicy, water: HydrationPolicy) -> None:
         if breaks != self.breaks:
             self.breaks = breaks
-            for kind in BREAK_KINDS:
-                self._cycles[kind] = _Cycle(self._interval(kind))
+            self._reset_break_cycle()
+            self._break_hours = False
             self._rest = None
         if water != self.water:
             timing_changed = (
@@ -114,11 +123,12 @@ class ReminderScheduler:
         if not in_hours and self._water_hours:
             self._cycles[Kind.HYDRATION] = _Cycle(self._interval(Kind.HYDRATION))
 
-        if self.breaks.enabled and self._rest is None:
-            for kind in BREAK_KINDS:
-                self._advance(kind, credit)
-            if self._cycles[Kind.LONG_BREAK].pending:
-                self._cycles[Kind.SHORT_BREAK] = _Cycle(self._interval(Kind.SHORT_BREAK))
+        break_hours = self.breaks.work_hours.contains(local)
+        if break_hours != self._break_hours:
+            self._reset_break_cycle()
+        if self.breaks.enabled and break_hours and self._break_hours and self._rest is None:
+            self._advance(Kind.SHORT_BREAK, credit)
+        self._break_hours = break_hours
         if self.water.enabled and in_hours and self._water_hours:
             self._advance(Kind.HYDRATION, credit)
         self._water_hours = in_hours
@@ -143,25 +153,29 @@ class ReminderScheduler:
             cycle.pending = cycle.remaining == 0
 
     def snapshot(self) -> Snapshot:
-        pending = tuple(kind for kind, cycle in self._cycles.items() if cycle.pending)
+        pending = tuple(
+            self._break_kind() if kind == Kind.SHORT_BREAK else kind
+            for kind, cycle in self._cycles.items() if cycle.pending
+        )
         resting, end = self._rest or (None, self._now)
         if resting is not None:
             pending = tuple(kind for kind in pending if kind != resting)
-        next_break = min((self._cycles[kind] for kind in BREAK_KINDS), key=lambda cycle: cycle.remaining)
+        next_break = self._cycles[Kind.SHORT_BREAK]
         next_water = self._cycles[Kind.HYDRATION]
         rest_seconds = max(0, int(end - self._now + 0.999))
         break_progress = next_break.progress
         if resting is not None and self._can_prompt:
             break_progress = 1 - max(0, end - self._now) / self._rest_duration(resting)
         show = self._can_prompt and (self._showing or resting is not None)
+        in_break_cycle = self.breaks.enabled and self._break_hours
         in_water_cycle = self.water.enabled and self._water_hours
         return Snapshot(
             pending if show else (),
-            round(next_break.remaining) if self.breaks.enabled else None,
+            round(next_break.remaining) if in_break_cycle else None,
             round(next_water.remaining) if in_water_cycle else None,
             resting if self._can_prompt else None,
             rest_seconds,
-            break_progress if self.breaks.enabled else 0.0,
+            break_progress if in_break_cycle or resting is not None else 0.0,
             next_water.progress if in_water_cycle else 0.0,
         )
 
@@ -187,8 +201,9 @@ class ReminderScheduler:
         if not self.can_resolve(kind, action):
             raise ValueError("No matching reminder action")
         seconds = self.SNOOZE_SECONDS if action == Action.SNOOZE else self._interval(kind)
-        self._cycles[kind] = _Cycle(seconds)
-        if kind == Kind.LONG_BREAK:
-            self._cycles[Kind.SHORT_BREAK] = _Cycle(self._interval(Kind.SHORT_BREAK))
+        cycle_kind = Kind.SHORT_BREAK if kind in BREAK_KINDS else kind
+        self._cycles[cycle_kind] = _Cycle(seconds)
+        if cycle_kind == Kind.SHORT_BREAK and action != Action.SNOOZE:
+            self._break_number = self._break_number + 1 if self._break_number < self.breaks.long_every else 1
         if self._rest is not None and kind == self._rest[0]:
             self._rest = None

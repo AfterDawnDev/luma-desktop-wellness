@@ -19,7 +19,6 @@ class SchedulerTests(TestCase):
         self.breaks = BreakPolicy(
             short_interval=timedelta(seconds=10),
             short_duration=timedelta(seconds=2),
-            long_interval=timedelta(seconds=30),
             long_duration=timedelta(seconds=5),
         )
         self.water = HydrationPolicy(interval=timedelta(seconds=10))
@@ -33,7 +32,32 @@ class SchedulerTests(TestCase):
         self.assertEqual(self.step(10).pending, ())
         self.assertEqual(self.step(17).pending, ())
         self.assertEqual(self.step(18).pending, (Kind.SHORT_BREAK, Kind.HYDRATION))
-        self.assertEqual(self.step(30).pending, (Kind.LONG_BREAK, Kind.HYDRATION))
+        self.assertEqual(self.step(30).pending, (Kind.SHORT_BREAK, Kind.HYDRATION))
+
+    def test_every_third_reminder_is_long_and_snooze_keeps_its_place(self):
+        self.scheduler.configure(replace(self.breaks, long_every=3), replace(self.water, enabled=False))
+        elapsed = 0
+        self.step(elapsed)
+
+        def advance(seconds):
+            nonlocal elapsed
+            for elapsed in range(elapsed + 1, elapsed + seconds + 1):
+                state = self.step(elapsed)
+            return state
+
+        for _ in range(2):
+            self.assertEqual(advance(18).pending, (Kind.SHORT_BREAK,))
+            self.scheduler.resolve(Kind.SHORT_BREAK, Action.SKIP)
+        self.assertEqual(advance(18).pending, (Kind.LONG_BREAK,))
+        self.scheduler.resolve(Kind.LONG_BREAK, Action.SNOOZE)
+        self.assertEqual(self.scheduler.snapshot().seconds_to_break, 300)
+        self.assertEqual(advance(308).pending, (Kind.LONG_BREAK,))
+        self.assertTrue(self.scheduler.start_rest(Kind.LONG_BREAK))
+        self.assertEqual(self.scheduler.snapshot().rest_seconds, 5)
+        self.assertEqual(advance(5).rest_seconds, 0)
+        self.scheduler.resolve(Kind.LONG_BREAK, Action.COMPLETE)
+        self.assertEqual(self.scheduler.snapshot().seconds_to_break, 10)
+        self.assertEqual(advance(18).pending, (Kind.SHORT_BREAK,))
 
     def test_a_pending_break_needs_a_completed_rest_timer(self):
         self.step(0)
@@ -108,6 +132,18 @@ class SchedulerTests(TestCase):
         self.assertIsNone(self.scheduler.snapshot().seconds_to_water)
         state = self.scheduler.tick(30, BASE + timedelta(days=1))
         self.assertEqual(state.seconds_to_water, 10)
+
+    def test_break_window_closure_discards_pending_rest_and_restarts_next_day(self):
+        limited = replace(self.breaks, work_hours=WorkHours(time(9, 0, 10), time(9, 0, 29)))
+        self.scheduler.configure(limited, replace(self.water, enabled=False))
+        self.assertIsNone(self.step(0).seconds_to_break)
+        self.assertEqual(self.step(10).seconds_to_break, 10)
+        self.step(20)
+        self.assertEqual(self.step(28).pending, (Kind.SHORT_BREAK,))
+        closed = self.step(29)
+        self.assertEqual(closed.pending, ())
+        self.assertIsNone(closed.seconds_to_break)
+        self.assertEqual(self.scheduler.tick(30, BASE + timedelta(days=1, seconds=10)).seconds_to_break, 10)
 
     def test_legacy_activity_is_not_scheduled_or_resolved(self):
         scheduler = ReminderScheduler(

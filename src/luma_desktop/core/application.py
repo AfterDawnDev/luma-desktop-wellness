@@ -4,6 +4,7 @@ from dataclasses import replace
 import logging
 from logging.handlers import RotatingFileHandler
 
+from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import QApplication
 
 from luma_desktop.core.display_runtime import DisplayRuntime
@@ -136,6 +137,10 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
         if not save_preferences(replace(settings, start_in_tray=enabled)):
             window.set_start_in_tray(settings.start_in_tray)
 
+    def save_display_enabled(enabled: bool) -> None:
+        if enabled != settings.display_enabled:
+            save_preferences(replace(settings, display_enabled=enabled))
+
     def save_startup_preference(enabled: bool) -> None:
         if not startup.supported:
             window.set_start_on_login(settings.start_on_login)
@@ -156,9 +161,14 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
 
     def save_reminders(page) -> None:
         proposed = controls.proposed(page)
+        if proposed == settings.reminders:
+            return
         if save_preferences(replace(settings, reminders=proposed)):
             controls.accepted(proposed)
             reminders.configure(proposed)
+        else:
+            with QSignalBlocker(page):
+                page.load(settings.reminders)
 
     for page in (controls.break_page, controls.water_page):
         page.setEnabled(writable)
@@ -177,6 +187,7 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     window.dim_enabled.setEnabled(writable)
     window.dim_level.setEnabled(writable)
     window.overview.color.setEnabled(writable)
+    display_page.enabled.toggled.connect(save_display_enabled)
     display_page.changed.connect(lambda: save_display(
         replace(display_page.values(), dim_percent=settings.display.dim_percent)
     ))
@@ -195,6 +206,8 @@ def _run_session(app: QApplication, paths: AppPaths, instance: SingleInstance) -
     native_events = None
     if app.platformName() == "windows":
         window.winId()
+        if writable and settings.display_enabled and not display.gamma.needs_recovery:
+            display_page.enabled.setChecked(True)
 
         def notify_system_event(event: str) -> None:
             reminders.system_event(event)

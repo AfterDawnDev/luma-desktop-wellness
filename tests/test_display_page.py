@@ -63,6 +63,23 @@ class DisplayPageTests(TestCase):
         self.page = DisplayPage(self.preferences)
         self.addCleanup(self.page.deleteLater)
 
+    def test_readout_hides_on_mouse_toggle_and_keyboard_focus_still_works(self):
+        self.page.show()
+        self.addCleanup(self.page.hide)
+        self.page.activateWindow()
+        qt_app().processEvents()
+        switch = self.page.enabled
+        switch.setFocus(Qt.FocusReason.TabFocusReason)
+        self.assertTrue(switch.hasFocus())
+        QTest.keyClick(switch, Qt.Key.Key_Space)
+        self.assertTrue(switch.isChecked())
+        self.page.set_summary("色温目标 4500 K（1 台）")
+        self.assertEqual(self.page._current.text(), "4500 K")
+        self.assertFalse(self.page._current.isHidden())
+        QTest.mouseClick(switch, Qt.MouseButton.LeftButton)
+        self.assertTrue(self.page._current.isHidden())
+        self.assertFalse(switch.hasFocus())
+
     def test_load_displays_the_saved_manual_value(self):
         self.assertEqual(self.page._kelvin.value(), 4500)
         self.assertEqual(self.page.values(), self.preferences)

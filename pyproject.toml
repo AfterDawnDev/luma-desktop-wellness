@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "luma_desktop"
-version = "0.1.0"
+version = "1.1.0"
 description = "Lightweight desktop wellness companion"
 requires-python = ">=3.11"
 license = "Apache-2.0"

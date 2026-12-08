@@ -6,6 +6,12 @@ from ctypes import wintypes
 from PySide6.QtCore import QAbstractNativeEventFilter, QTimer
 
 
+def is_nonclient_activation(event_type, message) -> bool:
+    if bytes(event_type) != b"windows_generic_MSG" or not int(message):
+        return False
+    return wintypes.MSG.from_address(int(message)).message == 0x0086  # WM_NCACTIVATE
+
+
 def system_event(message: int, parameter: int) -> str | None:
     if message == 0x001E:  # WM_TIMECHANGE
         return "clock"

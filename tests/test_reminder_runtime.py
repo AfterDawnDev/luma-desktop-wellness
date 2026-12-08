@@ -66,7 +66,7 @@ class ReminderPopupTests(TestCase):
             paths = AppPaths(root / "config", root / "local")
             icon = app_icon()
             window = MainWindow(icon, lambda: False)
-            preferences = ReminderPreferences(short_minutes=1, long_minutes=10, water_minutes=1)
+            preferences = ReminderPreferences(short_minutes=1, short_seconds=20, water_minutes=1)
             start = datetime(2026, 11, 30, 12, 30).astimezone()
             elapsed = 0
             runtime = ReminderRuntime(
@@ -85,8 +85,12 @@ class ReminderPopupTests(TestCase):
                 water, _, drink = popup.rows[Kind.HYDRATION]
                 self.assertTrue(rest.isVisible() and water.isVisible())
                 self.assertFalse(finish_rest.isEnabled())
+                merged_height = popup.height()
                 QTest.mouseClick(drink, Qt.MouseButton.LeftButton)
                 self.assertFalse(water.isVisible())
+                self.qt.processEvents()
+                self.assertLess(popup.height(), merged_height)
+                self.assertLess(popup.frameGeometry().bottom(), popup.screen().availableGeometry().bottom())
                 QTest.mouseClick(start_rest, Qt.MouseButton.LeftButton)
                 self.assertFalse(start_rest.isEnabled())
                 self.assertFalse(finish_rest.isEnabled())
@@ -114,7 +118,7 @@ class ReminderPopupTests(TestCase):
             paths = AppPaths(root / "config", root / "local")
             icon = app_icon()
             window = MainWindow(icon, lambda: False)
-            preferences = ReminderPreferences(short_minutes=1, long_minutes=10, water_enabled=False)
+            preferences = ReminderPreferences(short_minutes=1, water_enabled=False)
             start = datetime(2026, 11, 30, 12, 30).astimezone()
             history = ReminderHistory(paths.database)
             try:

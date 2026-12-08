@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from luma_desktop import APP_NAME
+from luma_desktop.platform.windows_events import is_nonclient_activation
 from luma_desktop.ui.branding import mascot
 from luma_desktop.ui.controls import ToggleSwitch
 from luma_desktop.ui.icons import glyph, section_icon
@@ -197,12 +198,20 @@ class MainWindow(QWidget):
             self._settings_section = section
 
     def show_front(self) -> None:
+        if self.isVisible() and self.isActiveWindow() and not self.isMinimized():
+            return
         if self.isMinimized():
             self.showNormal()
         else:
             self.show()
         self.raise_()
         self.activateWindow()
+
+    def nativeEvent(self, event_type, message):
+        # Activation otherwise lets Windows paint its caption over Qt's integrated one.
+        if is_nonclient_activation(event_type, message):
+            return True, 1
+        return super().nativeEvent(event_type, message)
 
     def set_status(self, message: str) -> None:
         self.status.setText(message)
